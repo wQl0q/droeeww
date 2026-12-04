@@ -1,0 +1,42 @@
+name: Публикация скрипта
+description: Отправить JavaScript-скрипт в общую библиотеку ScriptRunner
+title: "[SCRIPT] "
+labels: ["community-submission"]
+body:
+  - type: input
+    id: title
+    attributes:
+      label: Название скрипта
+      placeholder: Например, Мой полезный скрипт
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Описание
+      description: Что делает скрипт и какие разрешения/сеть ему нужны?
+      placeholder: Кратко опишите назначение и поведение скрипта
+    validations:
+      required: true
+  - type: input
+    id: author
+    attributes:
+      label: Автор (необязательно)
+      placeholder: Ваш ник
+    validations:
+      required: false
+  - type: textarea
+    id: source
+    attributes:
+      label: Исходный код JavaScript
+      description: Вставьте полный код. Не добавляйте секреты, токены или пароли.
+      render: javascript
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Подтверждение
+      options:
+        - label: Я проверил скрипт и понимаю, что другие пользователи смогут просмотреть и запустить его.
+          required: true
