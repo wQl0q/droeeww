@@ -80,3 +80,13 @@ for kt in Path("ScriptRunner/app/src/main/java").rglob("*.kt"):
             ui = "\n".join(lines) + "\n"
     kt.write_text(ui, encoding="utf-8")
     print("Applied violet theme:", kt)
+
+# Fix Android graphics color calls in the widget renderer. The Compose Color
+# type does not expose Android's static color helpers/constants.
+widget = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/Widget.kt")
+if widget.exists():
+    w = widget.read_text(encoding="utf-8")
+    for member in ("argb", "parseColor", "WHITE", "BLACK", "TRANSPARENT"):
+        w = w.replace("Color." + member, "android.graphics.Color." + member)
+    widget.write_text(w, encoding="utf-8")
+    print("Fixed Android Color references:", widget)
