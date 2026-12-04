@@ -97,6 +97,6 @@ if widget.exists():
     w = widget.read_text(encoding="utf-8")
     w = w.replace("AndroidColor.", "android.graphics.Color.")
     w = w.replace("android.graphics.Color.", "android.graphics.Color.")
-    w = "\\n".join(line for line in w.splitlines() if line.strip() != "import android.graphics.Color as AndroidColor") + "\\n"
+    w = "\n".join(line for line in w.splitlines() if line.strip() != "import android.graphics.Color as AndroidColor") + "\n"
     widget.write_text(w, encoding="utf-8")
     print("Widget Color refs now fully qualified:", w.count("android.graphics.Color."))
