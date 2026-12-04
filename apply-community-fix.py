@@ -90,3 +90,18 @@ if widget.exists():
         w = w.replace("Color." + member, "android.graphics.Color." + member)
     widget.write_text(w, encoding="utf-8")
     print("Fixed Android Color references:", widget)
+
+# Use an explicit import alias for Android's graphics Color to avoid package-name
+# resolution conflicts inside the widget renderer.
+widget = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/Widget.kt")
+if widget.exists():
+    w = widget.read_text(encoding="utf-8")
+    w = w.replace("android.graphics.Color.", "AndroidColor.")
+    if "import android.graphics.Color as AndroidColor" not in w:
+        lines = w.splitlines()
+        package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), -1)
+        if package_index >= 0:
+            lines.insert(package_index + 1, "import android.graphics.Color as AndroidColor")
+            w = "\\n".join(lines) + "\\n"
+    widget.write_text(w, encoding="utf-8")
+    print("Aliased Android graphics Color:", widget)
