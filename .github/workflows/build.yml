@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'ScriptRunner-project-v3.zip'
+      - 'apply-community-fix.py'
       - '.github/workflows/build.yml'
 
 jobs:
@@ -15,6 +16,9 @@ jobs:
 
       - name: Extract project
         run: unzip -q 'ScriptRunner-project-v3.zip'
+
+      - name: Patch community submission flow
+        run: python3 apply-community-fix.py
 
       - uses: actions/setup-java@v4
         with:
