@@ -87,6 +87,7 @@ if widget.exists():
     w = widget.read_text(encoding="utf-8")
     w = w.replace("android.graphics.Color.", "AndroidColor.")
     w = w.replace("AndroidColor.", "AndroidColor.")
+    w = re.sub(r"(?<!Android)Color\\.(argb|parseColor|WHITE|BLACK|TRANSPARENT)\\b", r"AndroidColor.\\1", w)
     alias = "import android.graphics.Color as AndroidColor"
     if alias not in w:
         lines = w.splitlines()
