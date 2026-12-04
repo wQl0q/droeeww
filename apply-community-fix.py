@@ -302,3 +302,11 @@ for _candidate in _Path("ScriptRunner/app/src/main/java").rglob("*.kt"):
     for _i, _line in enumerate(_lines):
         if "@Composable" in _line or "fun " in _line and any(_word in _line for _word in ("App(", "Home(", "Screen(", "Editor(")):
             print(f"UI DECL {_candidate}:{_i+1}: {_line.strip()}")
+
+# Inspect the actual activity source so the screen replacement targets the packaged app.
+_inspect = _Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/MainActivity.kt")
+if _inspect.exists():
+    print("MAINACTIVITY SOURCE BEGIN")
+    for _n, _line in enumerate(_inspect.read_text(encoding="utf-8").splitlines(), 1):
+        print(f"MAIN {_n}: {_line}")
+    print("MAINACTIVITY SOURCE END")
