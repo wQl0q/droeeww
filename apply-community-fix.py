@@ -135,3 +135,163 @@ for manifest in Path("ScriptRunner/app/src/main").rglob("AndroidManifest.xml"):
         print("Configured launcher icon in", manifest)
         break
 print("Installed ScriptRunner launcher icon resources")
+
+
+# Refresh the main ScriptRunner screen with a clearer, card-based dark UI.
+from pathlib import Path as _Path
+import re as _re
+
+_main = _Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/MainActivity.kt")
+if _main.exists():
+    _src = _main.read_text(encoding="utf-8")
+    _start = _src.find("@Composable\\nfun App()")
+    _end = _src.find("@Composable\\nfun Editor(", _start)
+    if _start >= 0 and _end > _start:
+        _app = r'''@Composable
+fun App() {
+    val ctx = LocalContext.current
+    val dir = remember { File(ctx.filesDir, "scripts").apply { mkdirs() } }
+    fun list() = dir.listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+    var files by remember { mutableStateOf(list()) }
+    var open by remember { mutableStateOf<File?>(null) }
+    var tab by remember { mutableIntStateOf(0) }
+    var editId by remember { mutableStateOf<Int?>(null) }
+    var search by remember { mutableStateOf("") }
+    val f = open
+    val eid = editId
+    if (eid != null) WidgetEditor(eid) { editId = null }
+    else if (f != null) Editor(f) { open = null; files = list() }
+    else Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            if (tab == 0) FloatingActionButton(
+                onClick = {
+                    val file = File(dir, "Мой_скрипт_${System.currentTimeMillis() / 1000}.js")
+                    file.writeText("// Мой первый скрипт\\nconsole.log('Привет из ScriptRunner!');\\n")
+                    files = list()
+                    open = file
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) { Text("+", fontSize = 26.sp) }
+        },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Text("⌘") }, label = { Text("Скрипты") })
+                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Text("▦") }, label = { Text("Виджеты") })
+            }
+        }
+    ) { p ->
+        if (tab == 0) {
+            Column(
+                Modifier.fillMaxSize().padding(p).statusBarsPadding()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+            ) {
+                Spacer(Modifier.height(18.dp))
+                Text("SCRIPTRUNNER", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary, letterSpacing = 2.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("Твои скрипты.\nТвои правила.", style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground)
+                Spacer(Modifier.height(8.dp))
+                Text("Создавай, запускай и сохраняй JavaScript в одном месте.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(20.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Column(Modifier.padding(18.dp)) {
+                        Text("БЫСТРЫЙ СТАРТ", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer, letterSpacing = 1.5.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Создай первый скрипт", style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Начни с готового примера и измени его под себя.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = {
+                            val file = File(dir, "Мой_скрипт_${System.currentTimeMillis() / 1000}.js")
+                            file.writeText("// Мой первый скрипт\\nconsole.log('Привет из ScriptRunner!');\\n")
+                            files = list()
+                            open = file
+                        }) { Text("＋  Новый скрипт") }
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Мои проекты", style = MaterialTheme.typography.titleLarge)
+                    Text("${files.size} файлов", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = search, onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Найти скрипт...") },
+                    leadingIcon = { Text("⌕", fontSize = 20.sp) }
+                )
+                Spacer(Modifier.height(12.dp))
+                val visible = files.filter { it.name.contains(search, ignoreCase = true) }
+                if (visible.isEmpty()) {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                            Text(if (search.isBlank()) "Здесь пока пусто" else "Ничего не найдено",
+                                style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(4.dp))
+                            Text(if (search.isBlank()) "Нажми «Новый скрипт», чтобы создать первый проект."
+                                else "Попробуй изменить запрос.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                } else {
+                    visible.forEach { file ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable { open = file },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Surface(shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surfaceVariant) {
+                                    Text("</>", Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        color = MaterialTheme.colorScheme.primary, fontFamily = FontFamily.Monospace)
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(file.name, style = MaterialTheme.typography.titleSmall)
+                                    Text("JavaScript • ${file.length()} байт",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text("›", fontSize = 24.sp, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(84.dp))
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(p).statusBarsPadding().padding(20.dp)) {
+                Text("Виджеты", style = MaterialTheme.typography.headlineLarge)
+                Spacer(Modifier.height(6.dp))
+                Text("Создавай и настраивай виджеты на главном экране.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(18.dp))
+                WidgetList { editId = it }
+            }
+        }
+    }
+}
+
+'''
+        _src = _src[:_start] + _app + _src[_end:]
+        _main.write_text(_src, encoding="utf-8")
+        print("Updated ScriptRunner home screen UI")
+    else:
+        print("MainActivity UI markers not found; skipped UI refresh")
+else:
+    print("MainActivity.kt not found; skipped UI refresh")
