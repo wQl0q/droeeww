@@ -24,32 +24,43 @@ jobs:
           python3 - <<'PY'
           import json, os, re, pathlib, sys
           body = os.environ.get("ISSUE_BODY", "")
+
           def field(name):
-              match = re.search(r"^### " + re.escape(name) + r"\\s*\\n(.*?)(?=^### |\\Z)", body, re.M | re.S)
-              return (match.group(1).strip() if match else "")
+              match = re.search(
+                  r"^### " + re.escape(name) + r"\s*\n(.*?)(?=^### |\Z)",
+                  body,
+                  re.M | re.S,
+              )
+              return match.group(1).strip() if match else ""
+
           title = field("Название скрипта")
           description = field("Описание")
           author = field("Автор (необязательно)") or os.environ["ISSUE_AUTHOR"]
           source = field("Исходный код JavaScript")
-          source = re.sub(r"^\\x60{3}(?:javascript|js)?\\s*\\n", "", source)
-          source = re.sub(r"\\n\\x60{3}\\s*$", "", source).strip()
+          source = re.sub(r"^`{3}(?:javascript|js)?\s*\n", "", source)
+          source = re.sub(r"\n`{3}\s*$", "", source).strip()
+
           if not title or not description or not source:
               sys.exit("Missing required issue-form fields")
           if len(source.encode("utf-8")) > 65536:
               sys.exit("Script exceeds 64 KiB limit")
+
           slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48] or "script"
           issue = os.environ["ISSUE_NUMBER"]
           script_id = f"{slug}-{issue}"
           root = pathlib.Path("library")
           root.mkdir(exist_ok=True)
           target = root / f"{script_id}.js"
-          target.write_text(source + "\\n", encoding="utf-8")
+          target.write_text(source + "\n", encoding="utf-8")
+
           index_path = root / "index.json"
           try:
               catalog = json.loads(index_path.read_text(encoding="utf-8"))
-              if not isinstance(catalog, list): raise ValueError("catalog must be an array")
+              if not isinstance(catalog, list):
+                  raise ValueError("catalog must be an array")
           except FileNotFoundError:
               catalog = []
+
           catalog = [x for x in catalog if x.get("id") != script_id]
           catalog.append({
               "id": script_id,
@@ -58,9 +69,12 @@ jobs:
               "author": author[:80],
               "file": target.name,
               "issue": int(issue),
-              "createdAt": __import__("datetime").date.today().isoformat()
+              "createdAt": __import__("datetime").date.today().isoformat(),
           })
-          index_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          index_path.write_text(
+              json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
           PY
 
       - name: Commit catalog update
