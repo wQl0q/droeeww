@@ -96,14 +96,11 @@ widget = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/Widget.kt
 if widget.exists():
     w = widget.read_text(encoding="utf-8")
     w = w.replace("android.graphics.Color.", "AndroidColor.")
-    w = re.sub(r"(?m)^import android\\.graphics\\.Color as AndroidColor\\s*\\n", "", w)
-    w, count = re.subn(
-        r"(?m)^(package [^\\n]+)$",
-        r"\\1\\nimport android.graphics.Color as AndroidColor",
-        w,
-        count=1,
-    )
-    if count != 1:
-        raise RuntimeError("Could not insert AndroidColor import into Widget.kt")
+    lines = [line for line in w.splitlines() if line.strip() != "import android.graphics.Color as AndroidColor"]
+    package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), -1)
+    if package_index < 0:
+        raise RuntimeError("Could not find package declaration in Widget.kt")
+    lines.insert(package_index + 1, "import android.graphics.Color as AndroidColor")
+    w = "\n".join(lines) + "\n"
     widget.write_text(w, encoding="utf-8")
     print("AndroidColor import inserted:", "import android.graphics.Color as AndroidColor" in w)
