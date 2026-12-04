@@ -1,0 +1,77 @@
+name: Publish community script
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  publish:
+    if: contains(github.event.issue.labels.*.name, 'community-submission')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate and add script to catalog
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, pathlib, sys
+          body = os.environ.get("ISSUE_BODY", "")
+          def field(name):
+              match = re.search(r"^### " + re.escape(name) + r"\\s*\\n(.*?)(?=^### |\\Z)", body, re.M | re.S)
+              return (match.group(1).strip() if match else "")
+          title = field("Название скрипта")
+          description = field("Описание")
+          author = field("Автор (необязательно)") or os.environ["ISSUE_AUTHOR"]
+          source = field("Исходный код JavaScript")
+          source = re.sub(r"^\\x60{3}(?:javascript|js)?\\s*\\n", "", source)
+          source = re.sub(r"\\n\\x60{3}\\s*$", "", source).strip()
+          if not title or not description or not source:
+              sys.exit("Missing required issue-form fields")
+          if len(source.encode("utf-8")) > 65536:
+              sys.exit("Script exceeds 64 KiB limit")
+          slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48] or "script"
+          issue = os.environ["ISSUE_NUMBER"]
+          script_id = f"{slug}-{issue}"
+          root = pathlib.Path("library")
+          root.mkdir(exist_ok=True)
+          target = root / f"{script_id}.js"
+          target.write_text(source + "\\n", encoding="utf-8")
+          index_path = root / "index.json"
+          try:
+              catalog = json.loads(index_path.read_text(encoding="utf-8"))
+              if not isinstance(catalog, list): raise ValueError("catalog must be an array")
+          except FileNotFoundError:
+              catalog = []
+          catalog = [x for x in catalog if x.get("id") != script_id]
+          catalog.append({
+              "id": script_id,
+              "title": title[:100],
+              "description": description[:500],
+              "author": author[:80],
+              "file": target.name,
+              "issue": int(issue),
+              "createdAt": __import__("datetime").date.today().isoformat()
+          })
+          index_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          PY
+
+      - name: Commit catalog update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add library/
+          git commit -m "Publish community script from issue #${{ github.event.issue.number }}"
+          git push
+
+      - name: Close submission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue close "${{ github.event.issue.number }}" --comment "Скрипт добавлен в общую библиотеку. Перед запуском обязательно просмотрите исходный код."
