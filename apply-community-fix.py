@@ -98,3 +98,40 @@ if widget.exists():
         w = "\n".join(lines) + "\n"
     widget.write_text(w, encoding="utf-8")
     print("Widget AndroidColor alias configured:", alias in w)
+
+# Install the ScriptRunner launcher icon (adaptive icon + legacy vector fallback).
+res = Path("ScriptRunner/app/src/main/res")
+for folder in ("drawable", "mipmap-anydpi-v26", "mipmap-anydpi", "values"):
+    (res / folder).mkdir(parents=True, exist_ok=True)
+foreground = """<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#B69CFF" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M18,29 Q18,21 27,21 L81,21 Q90,21 90,30 L90,77 Q90,86 81,86 L27,86 Q18,86 18,77 Z"/>
+    <path android:fillColor="#FF456B" android:pathData="M29,31 m-3,0 a3,3 0,1 0,6 0 a3,3 0,1 0,-6 0"/>
+    <path android:fillColor="#FFC83D" android:pathData="M40,31 m-3,0 a3,3 0,1 0,6 0 a3,3 0,1 0,-6 0"/>
+    <path android:fillColor="#35E69A" android:pathData="M51,31 m-3,0 a3,3 0,1 0,6 0 a3,3 0,1 0,-6 0"/>
+    <path android:fillColor="#F4F0FF" android:pathData="M34,43 L46,53 L34,63 L37,67 L52,55 L52,51 L37,39 Z"/>
+    <path android:fillColor="#8DD6FF" android:pathData="M56,64 L67,64 L67,68 L56,68 Z"/>
+    <path android:fillColor="#8B5CFF" android:pathData="M65,43 Q65,40 69,42 L86,53 Q90,56 86,59 L69,70 Q65,72 65,68 Z"/>
+</vector>
+"""
+(res / "drawable/ic_launcher_foreground.xml").write_text(foreground, encoding="utf-8")
+(res / "values/ic_launcher_colors.xml").write_text('<resources><color name="ic_launcher_background">#0D0B14</color></resources>', encoding="utf-8")
+adaptive = """<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+</adaptive-icon>
+"""
+(res / "mipmap-anydpi-v26/ic_launcher.xml").write_text(adaptive, encoding="utf-8")
+(res / "mipmap-anydpi/ic_launcher.xml").write_text(foreground.replace('android:width="108dp" android:height="108dp"', 'android:width="48dp" android:height="48dp"'), encoding="utf-8")
+for manifest in Path("ScriptRunner/app/src/main").rglob("AndroidManifest.xml"):
+    m = manifest.read_text(encoding="utf-8")
+    if "<application" in m:
+        if 'android:icon=' in m:
+            m = re.sub(r'android:icon="[^"]+"', 'android:icon="@mipmap/ic_launcher"', m, count=1)
+        else:
+            m = m.replace("<application", '<application android:icon="@mipmap/ic_launcher"', 1)
+        if 'android:roundIcon=' in m:
+            m = re.sub(r'android:roundIcon="[^"]+"', 'android:roundIcon="@mipmap/ic_launcher"', m, count=1)
+        manifest.write_text(m, encoding="utf-8")
+        print("Configured launcher icon in", manifest)
+        break
+print("Installed ScriptRunner launcher icon resources")
