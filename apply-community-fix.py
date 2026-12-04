@@ -102,6 +102,6 @@ if widget.exists():
         package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), -1)
         if package_index >= 0:
             lines.insert(package_index + 1, "import android.graphics.Color as AndroidColor")
-            w = "\\n".join(lines) + "\\n"
+            w = "\n".join(lines) + "\n"
     widget.write_text(w, encoding="utf-8")
     print("Aliased Android graphics Color:", widget)
