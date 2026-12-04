@@ -49,3 +49,34 @@ source = source.replace(
 
 path.write_text(source, encoding="utf-8")
 print("Patched", path)
+
+# Apply a consistent violet Material 3 palette to the real Android project.
+for kt in Path("ScriptRunner/app/src/main/java").rglob("*.kt"):
+    ui = kt.read_text(encoding="utf-8")
+    if "darkColorScheme()" not in ui:
+        continue
+    ui = ui.replace(
+        "darkColorScheme()",
+        """darkColorScheme(
+            primary = Color(0xFFB69CFF),
+            onPrimary = Color(0xFF24104F),
+            secondary = Color(0xFF8DD6FF),
+            onSecondary = Color(0xFF08283A),
+            tertiary = Color(0xFFFFB4D2),
+            background = Color(0xFF0D0B14),
+            surface = Color(0xFF15121F),
+            surfaceVariant = Color(0xFF282235),
+            onBackground = Color(0xFFF3EFFA),
+            onSurface = Color(0xFFF3EFFA),
+            onSurfaceVariant = Color(0xFFC8BED8),
+            outline = Color(0xFF716780)
+        )"""
+    )
+    if "import androidx.compose.ui.graphics.Color" not in ui:
+        lines = ui.splitlines()
+        package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), -1)
+        if package_index >= 0:
+            lines.insert(package_index + 1, "import androidx.compose.ui.graphics.Color")
+            ui = "\n".join(lines) + "\n"
+    kt.write_text(ui, encoding="utf-8")
+    print("Applied violet theme:", kt)
