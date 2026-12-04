@@ -296,10 +296,9 @@ fun App() {
 else:
     print("MainActivity.kt not found; skipped UI refresh")
 
-# Diagnose the actual Compose screen entry points in the packaged project.
-for _candidate in _Path("ScriptRunner/app/src/main/java").rglob("MainActivity.kt"):
+# Diagnose actual Compose declarations in the packaged project.
+for _candidate in _Path("ScriptRunner/app/src/main/java").rglob("*.kt"):
     _lines = _candidate.read_text(encoding="utf-8").splitlines()
-    print("UI SOURCE:", _candidate)
     for _i, _line in enumerate(_lines):
-        if "@Composable" in _line or _re.search(r"fun\\s+\\w*(?:App|Home|Editor|Screen)\\s*\\(", _line):
-            print(f"UI DECL {_i+1}: {_line.strip()}")
+        if "@Composable" in _line or "fun " in _line and any(_word in _line for _word in ("App(", "Home(", "Screen(", "Editor(")):
+            print(f"UI DECL {_candidate}:{_i+1}: {_line.strip()}")
