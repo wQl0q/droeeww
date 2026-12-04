@@ -34,7 +34,7 @@ jobs:
               return match.group(1).strip() if match else ""
 
           title = field("Название скрипта")
-          description = field("Описание")
+          description = field("Описание") or "Предложено через приложение ScriptRunner."
           author = field("Автор (необязательно)") or os.environ["ISSUE_AUTHOR"]
           source = field("Исходный код JavaScript")
           source = re.sub(r"^`{3}(?:javascript|js)?\s*\n", "", source)
