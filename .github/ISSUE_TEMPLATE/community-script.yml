@@ -14,10 +14,10 @@ body:
     id: description
     attributes:
       label: Описание
-      description: Что делает скрипт и какие разрешения/сеть ему нужны?
+      description: Что делает скрипт и какие разрешения/сеть ему нужны? Необязательно.
       placeholder: Кратко опишите назначение и поведение скрипта
     validations:
-      required: true
+      required: false
   - type: input
     id: author
     attributes:
