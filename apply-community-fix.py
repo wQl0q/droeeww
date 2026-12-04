@@ -81,22 +81,19 @@ for kt in Path("ScriptRunner/app/src/main/java").rglob("*.kt"):
     kt.write_text(ui, encoding="utf-8")
     print("Applied violet theme:", kt)
 
-# Fix Android graphics color calls in the widget renderer. The Compose Color
-# type does not expose Android's static color helpers/constants.
+# Use an explicit alias for Android's graphics Color to avoid Compose Color ambiguity.
 widget = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/Widget.kt")
 if widget.exists():
     w = widget.read_text(encoding="utf-8")
-    for member in ("argb", "parseColor", "WHITE", "BLACK", "TRANSPARENT"):
-        w = w.replace("Color." + member, "android.graphics.Color." + member)
+    w = w.replace("android.graphics.Color.", "AndroidColor.")
+    w = w.replace("AndroidColor.", "AndroidColor.")
+    alias = "import android.graphics.Color as AndroidColor"
+    if alias not in w:
+        lines = w.splitlines()
+        package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), -1)
+        if package_index < 0:
+            raise RuntimeError("Widget.kt package declaration not found")
+        lines.insert(package_index + 1, alias)
+        w = "\\n".join(lines) + "\\n"
     widget.write_text(w, encoding="utf-8")
-    print("Fixed Android Color references:", widget)
-
-# Use fully-qualified Android Color constants/functions without an import alias.
-widget = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/Widget.kt")
-if widget.exists():
-    w = widget.read_text(encoding="utf-8")
-    w = w.replace("AndroidColor.", "android.graphics.Color.")
-    w = w.replace("android.graphics.Color.", "android.graphics.Color.")
-    w = "\n".join(line for line in w.splitlines() if line.strip() != "import android.graphics.Color as AndroidColor") + "\n"
-    widget.write_text(w, encoding="utf-8")
-    print("Widget Color refs now fully qualified:", w.count("android.graphics.Color."))
+    print("Widget AndroidColor alias configured:", alias in w)
