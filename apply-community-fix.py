@@ -91,16 +91,12 @@ if widget.exists():
     widget.write_text(w, encoding="utf-8")
     print("Fixed Android Color references:", widget)
 
-# Add the Android graphics import immediately after the package declaration.
+# Use fully-qualified Android Color constants/functions without an import alias.
 widget = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/Widget.kt")
 if widget.exists():
     w = widget.read_text(encoding="utf-8")
-    w = w.replace("android.graphics.Color.", "AndroidColor.")
-    lines = [line for line in w.splitlines() if line.strip() != "import android.graphics.Color as AndroidColor"]
-    package_index = next((i for i, line in enumerate(lines) if line.startswith("package ")), -1)
-    if package_index < 0:
-        raise RuntimeError("Could not find package declaration in Widget.kt")
-    lines.insert(package_index + 1, "import android.graphics.Color as AndroidColor")
-    w = "\n".join(lines) + "\n"
+    w = w.replace("AndroidColor.", "android.graphics.Color.")
+    w = w.replace("android.graphics.Color.", "android.graphics.Color.")
+    w = "\\n".join(line for line in w.splitlines() if line.strip() != "import android.graphics.Color as AndroidColor") + "\\n"
     widget.write_text(w, encoding="utf-8")
-    print("AndroidColor import inserted:", "import android.graphics.Color as AndroidColor" in w)
+    print("Widget Color refs now fully qualified:", w.count("android.graphics.Color."))
