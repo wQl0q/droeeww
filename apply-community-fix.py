@@ -94,6 +94,6 @@ if widget.exists():
         if package_index < 0:
             raise RuntimeError("Widget.kt package declaration not found")
         lines.insert(package_index + 1, alias)
-        w = "\\n".join(lines) + "\\n"
+        w = "\n".join(lines) + "\n"
     widget.write_text(w, encoding="utf-8")
     print("Widget AndroidColor alias configured:", alias in w)
