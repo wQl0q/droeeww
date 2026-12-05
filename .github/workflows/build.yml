@@ -20,6 +20,9 @@ jobs:
       - name: Patch community submission flow
         run: python3 apply-community-fix.py
 
+      - name: Add Scripty model selection screen
+        run: python3 apply-scripty-model-choice.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
