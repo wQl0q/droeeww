@@ -1,0 +1,16 @@
+name = "scriptrunner-scripty"
+main = "src/index.js"
+compatibility_date = "2026-12-05"
+
+[ai]
+binding = "AI"
+
+# Best-effort per-IP protection for the public beta.
+# Limits are approximate and local to each Cloudflare location.
+[[ratelimits]]
+name = "CHAT_LIMIT"
+namespace_id = "1001"
+
+[ratelimits.simple]
+limit = 6
+period = 60
