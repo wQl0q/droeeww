@@ -284,7 +284,7 @@ private fun ScriptyRedesignedChat(modelName: String, modelFile: File, onSettings
                                 }
                                 messages.add(ScriptyUiMessage("assistant", answer))
                             } catch (e: Exception) {
-                                error = e.message ?: "Не удалось получить ответ локальной модели."
+                                error = "${e.javaClass.simpleName}: ${e.message ?: e.toString()}"
                             } finally {
                                 busy = false
                             }
