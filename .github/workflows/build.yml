@@ -6,6 +6,7 @@ on:
     paths:
       - 'ScriptRunner-project-v3.zip'
       - 'apply-community-fix.py'
+      - 'apply-scripty-model-choice.py'
       - '.github/workflows/build.yml'
 
 jobs:
@@ -17,18 +18,8 @@ jobs:
         run: unzip -q 'ScriptRunner-project-v3.zip'
       - name: Patch community submission flow
         run: python3 apply-community-fix.py
-      - name: Add Scripty model selection screen
+      - name: Add Scripty model selection and GGUF download
         run: python3 apply-scripty-model-choice.py
-      - name: Inspect Android build configuration
-        shell: bash
-        run: |
-          echo '=== PROJECT GRADLE FILES ==='
-          find ScriptRunner -type f | grep -E '(settings.gradle|build.gradle|gradle.properties|AndroidManifest.xml|CMakeLists.txt)' | sort || true
-          for f in ScriptRunner/settings.gradle ScriptRunner/settings.gradle.kts ScriptRunner/build.gradle ScriptRunner/build.gradle.kts ScriptRunner/gradle.properties ScriptRunner/app/build.gradle ScriptRunner/app/build.gradle.kts ScriptRunner/app/src/main/AndroidManifest.xml; do
-            if [ -f "$f" ]; then echo "=== $f ==="; sed -n '1,240p' "$f"; fi
-          done
-          echo '=== APP SOURCE FILES ==='
-          find ScriptRunner/app/src/main -type f | sort | head -100
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
