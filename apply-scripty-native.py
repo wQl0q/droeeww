@@ -182,6 +182,38 @@ internal object ScriptyLocalAI {
 # explicit opt-in so conversation text is never silently uploaded after a local failure.
 screen = java / "ScriptyScreen.kt"
 content = screen.read_text(encoding="utf-8")
+
+# Make the legacy Worker warning conditional on cloud mode. Local mode must not
+# display a connection prompt just because no Worker URL has been configured.
+content = content.replace(
+    'if (endpoint.isBlank()) {',
+    'if (cloudEnabled && endpoint.isBlank()) {',
+    1
+)
+# Turn the Worker settings into a wide, page-like panel and explain that local
+# inference does not depend on a Worker.
+if 'import androidx.compose.ui.window.DialogProperties' not in content:
+    content = content.replace(
+        'import androidx.compose.runtime.Composable',
+        'import androidx.compose.ui.window.DialogProperties\nimport androidx.compose.runtime.Composable',
+        1
+    )
+content = content.replace(
+    'if (showSettings) {\n        AlertDialog(',
+    'if (showSettings) {\n        AlertDialog(\n            properties = DialogProperties(usePlatformDefaultWidth = false),',
+    1
+)
+content = content.replace(
+    'title = { Text("Подключение Scripty") },',
+    'title = { Text("Настройки Scripty") },',
+    1
+)
+content = content.replace(
+    'Text("Вставь HTTPS-адрес опубликованного Cloudflare Worker. Например: https://имя.аккаунт.workers.dev",',
+    'Text("Локальная модель работает без Worker. Облачный режим необязателен: адрес нужен только если ты сам включишь облако.",\n                        style = MaterialTheme.typography.bodyMedium)\n                    Text("Адрес Cloudflare Worker (только для облачного режима):",',
+    1
+)
+
 for _i, _line in enumerate(content.splitlines()):
     if any(_key in _line for _key in ("showSettings", "AlertDialog", "endpointDraft", "TextButton(onClick")):
         print("SCRIPTY_SCREEN_LINE", _i + 1, "\\n".join(content.splitlines()[max(0, _i-3):min(len(content.splitlines()), _i+12)]))
