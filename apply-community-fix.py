@@ -479,3 +479,13 @@ fun App() {
 _redesign_src = _redesign_src[:_redesign_start] + _redesign_app + "\n"
 _redesign_main.write_text(_redesign_src, encoding="utf-8")
 print("REDESIGN APPLIED: replaced actual MainActivity.App() with dashboard and bottom navigation")
+
+# Temporary diagnostic: expose community catalog loader source in Actions logs.
+_diag = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/CommunityLibrary.kt")
+if _diag.exists():
+    print("COMMUNITY LIBRARY SOURCE BEGIN")
+    for _n, _line in enumerate(_diag.read_text(encoding="utf-8").splitlines(), 1):
+        print(f"COMMUNITY {_n}: {_line}")
+    print("COMMUNITY LIBRARY SOURCE END")
+else:
+    print("COMMUNITY LIBRARY SOURCE NOT FOUND")
