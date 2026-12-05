@@ -383,20 +383,20 @@ fun App() {
                             shape = MaterialTheme.shapes.extraLarge,
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                         ) {
-                            Column(Modifier.padding(18.dp)) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                                 Text("ТВОЯ СРЕДА РАЗРАБОТКИ",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    letterSpacing = 1.4.sp)
-                                Spacer(Modifier.height(7.dp))
-                                Text("Идеи превращаются\nв работающий код.",
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    letterSpacing = 1.1.sp)
+                                Spacer(Modifier.height(3.dp))
+                                Text("Идеи превращаются в работающий код.",
+                                    style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                Spacer(Modifier.height(5.dp))
+                                Spacer(Modifier.height(2.dp))
                                 Text("Пиши JavaScript, запускай скрипты и создавай виджеты.",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                Spacer(Modifier.height(14.dp))
+                                Spacer(Modifier.height(8.dp))
                                 Button(onClick = {
                                     val file = ScriptFs.unique(ScriptFs.root(ctx), "Новый_скрипт.js")
                                     file.writeText(SAMPLE)
