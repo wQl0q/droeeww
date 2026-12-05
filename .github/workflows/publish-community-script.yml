@@ -2,7 +2,7 @@ name: Publish community script
 
 on:
   issues:
-    types: [opened]
+    types: [opened, edited]
 
 permissions:
   contents: write
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   publish:
-    if: contains(github.event.issue.labels.*.name, 'community-submission')
+    if: startsWith(github.event.issue.title, '[SCRIPT]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
