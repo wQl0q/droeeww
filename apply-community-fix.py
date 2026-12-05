@@ -506,14 +506,7 @@ else:
     raise RuntimeError("CommunityLibrary.kt not found")
 
 
-# Temporary source inspection for the next feature pass.
-for _name in ("CodeEditor.kt", "FileManager.kt", "Widget.kt", "Snippets.kt", "CommunityLibrary.kt", "Debugger.kt"):
-    _p = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner") / _name
-    if _p.exists():
-        print(f"FEATURE SOURCE BEGIN {_name}")
-        for _n, _line in enumerate(_p.read_text(encoding="utf-8").splitlines(), 1):
-            print(f"FEATURE {_name}:{_n}: {_line}")
-        print(f"FEATURE SOURCE END {_name}")
+# Source inspection removed after implementation.
 
 
 # Feature pass 1: workspace statistics and community favorites.
@@ -589,7 +582,7 @@ private fun readProjectBackup(ctx: Context, root: File, uri: Uri) {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 val target = File(root, entry.name).canonicalFile
-                require(target.toPath().startsWith(root.canonicalFile.toPath())) { "Недопустимый путь в архиве" }
+                require(target.canonicalPath.startsWith(root.canonicalPath + File.separator)) { "Недопустимый путь в архиве" }
                 if (entry.isDirectory) target.mkdirs() else {
                     require(target.extension == "js") { "В архиве разрешены только .js файлы" }
                     target.parentFile?.mkdirs()
