@@ -532,3 +532,74 @@ _cs = _cs.replace('                            Column(Modifier.padding(14.dp)) {
 _cs += '\nprivate object CommunityFavorites {\n    fun load(ctx: android.content.Context): Set<String> = ctx.getSharedPreferences("community_favorites", android.content.Context.MODE_PRIVATE).getStringSet("ids", emptySet())?.toSet() ?: emptySet()\n    fun save(ctx: android.content.Context, ids: Set<String>) { ctx.getSharedPreferences("community_favorites", android.content.Context.MODE_PRIVATE).edit().putStringSet("ids", ids.toSet()).apply() }\n}\n'
 _comm.write_text(_cs, encoding='utf-8')
 print('FEATURE PASS 1 APPLIED: workspace statistics + persistent community favorites')
+
+
+# Feature pass 2: JavaScript completion and ZIP project backup/restore.
+_editor = _feat / 'CodeEditor.kt'
+_es = _editor.read_text(encoding='utf-8')
+_es = _es.replace('        // ---- панель быстрых символов\n        if (!debugging) {', '''        // ---- подсказки JavaScript по текущему слову
+        if (!debugging) {
+            val cursor = tf.selection.start.coerceIn(0, tf.text.length)
+            val prefix = tf.text.substring(0, cursor).takeLastWhile { it.isLetterOrDigit() || it == '_' }
+            val words = listOf("console", "log", "warn", "error", "let", "const", "var", "function", "return", "if", "else", "for", "while", "true", "false", "null", "undefined", "document", "Math", "JSON", "Array", "Object", "Promise", "setTimeout")
+            val matches = if (prefix.length >= 2) words.filter { it.startsWith(prefix, true) && it != prefix }.take(5) else emptyList()
+            if (matches.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                matches.forEach { word -> Pill(word, false) {
+                    val start = cursor - prefix.length
+                    val next = tf.text.substring(0, start) + word + tf.text.substring(cursor)
+                    tf = TextFieldValue(next, TextRange(start + word.length))
+                } }
+            }
+        }
+        // ---- панель быстрых символов
+        if (!debugging) {''')
+_editor.write_text(_es, encoding='utf-8')
+_fm = _feat / 'FileManager.kt'
+_fs = _fm.read_text(encoding='utf-8')
+_fs = _fs.replace('import android.content.Context\n', 'import android.content.Context\nimport android.net.Uri\nimport androidx.activity.compose.rememberLauncherForActivityResult\nimport androidx.activity.result.contract.ActivityResultContracts\nimport java.util.zip.ZipEntry\nimport java.util.zip.ZipInputStream\nimport java.util.zip.ZipOutputStream\n')
+_fs = _fs.replace('    fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()\n', '''    fun toast(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) runCatching { writeProjectBackup(ctx, root, uri) }.onSuccess { toast("Резервная копия сохранена") }.onFailure { toast("Ошибка экспорта: ${it.message}") }
+    }
+    val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching { readProjectBackup(ctx, root, uri) }.onSuccess { tick++; toast("Проекты восстановлены") }.onFailure { toast("Ошибка импорта: ${it.message}") }
+    }
+''')
+_fs = _fs.replace('                TextButton(onClick = { sortByDate = !sortByDate }) { Text(if (sortByDate) "↓ Дата" else "↓ Имя") }', '''                TextButton(onClick = { exportBackup.launch("scriptrunner-backup.zip") }) { Text("Экспорт") }
+                TextButton(onClick = { importBackup.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Импорт") }
+                TextButton(onClick = { sortByDate = !sortByDate }) { Text(if (sortByDate) "↓ Дата" else "↓ Имя") }''')
+_fs += '''
+
+private fun writeProjectBackup(ctx: Context, root: File, uri: Uri) {
+    ctx.contentResolver.openOutputStream(uri)?.use { output ->
+        ZipOutputStream(output).use { zip ->
+            root.walkTopDown().filter { it.isFile && it.extension == "js" }.forEach { file ->
+                val name = file.relativeTo(root).invariantSeparatorsPath
+                zip.putNextEntry(ZipEntry(name))
+                file.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    } ?: error("Не удалось открыть файл для записи")
+}
+
+private fun readProjectBackup(ctx: Context, root: File, uri: Uri) {
+    ctx.contentResolver.openInputStream(uri)?.use { input ->
+        ZipInputStream(input).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val target = File(root, entry.name).canonicalFile
+                require(target.toPath().startsWith(root.canonicalFile.toPath())) { "Недопустимый путь в архиве" }
+                if (entry.isDirectory) target.mkdirs() else {
+                    require(target.extension == "js") { "В архиве разрешены только .js файлы" }
+                    target.parentFile?.mkdirs()
+                    target.outputStream().use { zip.copyTo(it) }
+                }
+                zip.closeEntry()
+            }
+        }
+    } ?: error("Не удалось открыть архив")
+}
+'''
+_fm.write_text(_fs, encoding='utf-8')
+print('FEATURE PASS 2 APPLIED: JavaScript completion + ZIP export/import')
