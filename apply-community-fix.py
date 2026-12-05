@@ -602,7 +602,7 @@ print('FEATURE PASS 2 APPLIED: JavaScript completion + ZIP export/import')
 _editor = _feat / 'CodeEditor.kt'
 _es = _editor.read_text(encoding='utf-8')
 _anchor = '        // ---- панель быстрых символов'
-_toolbar = '''        // ---- быстрые действия с исходным кодом
+_toolbar = '''        val editorClipboardContext = androidx.compose.ui.platform.LocalContext.current\n        // ---- быстрые действия с исходным кодом
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
