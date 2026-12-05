@@ -596,3 +596,37 @@ private fun readProjectBackup(ctx: Context, root: File, uri: Uri) {
 '''
 _fm.write_text(_fs, encoding='utf-8')
 print('FEATURE PASS 2 APPLIED: JavaScript completion + ZIP export/import')
+
+
+# Feature pass 3: copy the complete script and select all editor text.
+_editor = _feat / 'CodeEditor.kt'
+_es = _editor.read_text(encoding='utf-8')
+_anchor = '        // ---- панель быстрых символов'
+_toolbar = '''        // ---- быстрые действия с исходным кодом
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = {
+                val clipboard = editorClipboardContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("JavaScript", tf.text))
+            }) { Text("Копировать код") }
+            TextButton(onClick = {
+                tf = tf.copy(selection = TextRange(0, tf.text.length))
+            }) { Text("Выделить всё") }
+        }
+        // ---- панель быстрых символов'''
+if 'Копировать код' not in _es:
+    if _anchor not in _es:
+        raise RuntimeError("Could not locate CodeEditor toolbar insertion point")
+    _es = _es.replace(_anchor, _toolbar, 1)
+    _es = _es.replace(
+        '    var tf by remember',
+        '    val editorClipboardContext = androidx.compose.ui.platform.LocalContext.current\\n    var tf by remember',
+        1
+    )
+    _editor.write_text(_es, encoding='utf-8')
+    print("FEATURE PASS 3 APPLIED: copy script + select all")
+else:
+    print("FEATURE PASS 3 ALREADY PRESENT")
