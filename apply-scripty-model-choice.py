@@ -35,7 +35,7 @@ private data class ScriptyModel(
 private val scriptyModels = listOf(
     ScriptyModel(
         "qwen3-0.6b-q4", "Qwen3 0.6B Q4_K_M", "≈ 480 МБ",
-        "Qwen3-0.6B-Q4_K_M.gguf",
+        "Qwen_Qwen3-0.6B-Q4_K_M.gguf",
         "https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf",
         450_000_000L, "Компактная модель для простых запросов."
     ),
