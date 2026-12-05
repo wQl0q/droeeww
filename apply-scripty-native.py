@@ -184,7 +184,7 @@ screen = java / "ScriptyScreen.kt"
 content = screen.read_text(encoding="utf-8")
 if "var cloudEnabled by remember" not in content:
     content = content.replace(
-        'var showSettings by remember { mutableStateOf(false) }',
+        'var showSettings by remember { mutableStateOf(endpoint.isBlank()) }',
         'var showSettings by remember { mutableStateOf(endpoint.isBlank()) }\n    var cloudEnabled by remember { mutableStateOf(false) }\n    var showCloudConsent by remember { mutableStateOf(false) }',
         1
     )
