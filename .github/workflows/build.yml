@@ -29,6 +29,8 @@ jobs:
           git -C ScriptRunner/llama.cpp checkout FETCH_HEAD
       - name: Configure local llama.cpp integration
         run: python3 apply-scripty-native.py
+      - name: Replace legacy Scripty UI
+        run: python3 apply-scripty-redesign.py
       - name: Install Android NDK and CMake
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
