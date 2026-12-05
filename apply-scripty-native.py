@@ -178,13 +178,6 @@ internal object ScriptyLocalAI {
 '''
 (java / "ScriptyLocalAI.kt").write_text(local_source, encoding="utf-8")
 
-# Never force the cloud endpoint settings on first launch. Local mode must open without a Worker URL.
-content = content.replace(
-    'var showSettings by remember { mutableStateOf(endpoint.isBlank()) }',
-    'var showSettings by remember { mutableStateOf(false) }',
-    1
-)
-
 # Change the chat send action to use local inference by default. Cloud use is a separate,
 # explicit opt-in so conversation text is never silently uploaded after a local failure.
 screen = java / "ScriptyScreen.kt"
@@ -192,7 +185,7 @@ content = screen.read_text(encoding="utf-8")
 if "var cloudEnabled by remember" not in content:
     content = content.replace(
         'var showSettings by remember { mutableStateOf(endpoint.isBlank()) }',
-        'var showSettings by remember { mutableStateOf(endpoint.isBlank()) }\n    var cloudEnabled by remember { mutableStateOf(false) }\n    var showCloudConsent by remember { mutableStateOf(false) }',
+        'var showSettings by remember { mutableStateOf(false) }\n    var cloudEnabled by remember { mutableStateOf(false) }\n    var showCloudConsent by remember { mutableStateOf(false) }',
         1
     )
 header_anchor = 'TextButton(onClick = onChangeModel) { Text("Модель") }'
