@@ -182,6 +182,9 @@ internal object ScriptyLocalAI {
 # explicit opt-in so conversation text is never silently uploaded after a local failure.
 screen = java / "ScriptyScreen.kt"
 content = screen.read_text(encoding="utf-8")
+for _i, _line in enumerate(content.splitlines()):
+    if any(_key in _line for _key in ("showSettings", "AlertDialog", "endpointDraft", "TextButton(onClick")):
+        print("SCRIPTY_SCREEN_LINE", _i + 1, "\\n".join(content.splitlines()[max(0, _i-3):min(len(content.splitlines()), _i+12)]))
 if "var cloudEnabled by remember" not in content:
     content = content.replace(
         'var showSettings by remember { mutableStateOf(endpoint.isBlank()) }',
