@@ -634,3 +634,345 @@ if 'Копировать код' not in _es:
     print("FEATURE PASS 3 APPLIED: copy script + select all")
 else:
     print("FEATURE PASS 3 ALREADY PRESENT")
+
+
+# Scripty AI assistant: Android chat + local history + Cloudflare Worker endpoint.
+from pathlib import Path as _ScriptyPath
+
+_scripty_dir = _ScriptyPath("ScriptRunner/app/src/main/java/com/example/scriptrunner")
+_scripty_dir.mkdir(parents=True, exist_ok=True)
+_scripty_source = r'''package com.example.scriptrunner
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+private data class ScriptyMessage(val role: String, val content: String)
+
+private object ScriptyHistory {
+    private const val PREFS = "scripty_local_history"
+
+    fun load(context: Context): List<ScriptyMessage> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("messages", "[]") ?: "[]"
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val role = item.optString("role")
+                val content = item.optString("content")
+                if ((role == "user" || role == "assistant") && content.isNotBlank()) {
+                    ScriptyMessage(role, content)
+                } else null
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun save(context: Context, messages: List<ScriptyMessage>) {
+        val array = JSONArray()
+        messages.takeLast(60).forEach { message ->
+            array.put(JSONObject().put("role", message.role).put("content", message.content))
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("messages", array.toString()).apply()
+    }
+}
+
+private object ScriptyApi {
+    suspend fun send(endpoint: String, messages: List<ScriptyMessage>): String =
+        withContext(Dispatchers.IO) {
+            val url = URL(endpoint.trim().trimEnd('/') + "/chat")
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 20000
+                readTimeout = 90000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                val payload = JSONObject().put("messages", JSONArray().apply {
+                    messages.takeLast(12).forEach { message ->
+                        put(JSONObject().put("role", message.role).put("content", message.content))
+                    }
+                }).toString()
+                connection.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(payload) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                if (status !in 200..299) {
+                    val message = runCatching { JSONObject(raw).optString("error") }.getOrDefault("")
+                    throw IllegalStateException(message.ifBlank { "Сервер ответил с кодом " + status })
+                }
+                JSONObject(raw).optString("reply").ifBlank {
+                    throw IllegalStateException("Сервер вернул пустой ответ")
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+}
+
+@Composable
+fun ScriptyScreen() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("scripty_settings", Context.MODE_PRIVATE) }
+    var endpoint by remember { mutableStateOf(prefs.getString("endpoint", "") ?: "") }
+    var endpointDraft by remember { mutableStateOf(endpoint) }
+    var showSettings by remember { mutableStateOf(endpoint.isBlank()) }
+    var draft by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val messages = remember { mutableStateListOf<ScriptyMessage>() }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        if (messages.isEmpty()) messages.addAll(ScriptyHistory.load(context))
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Scripty", style = MaterialTheme.typography.titleLarge)
+                Text("AI-помощник ScriptRunner", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = {
+                endpointDraft = endpoint
+                showSettings = true
+            }) { Text("Настройки") }
+            TextButton(onClick = {
+                messages.clear()
+                ScriptyHistory.save(context, messages)
+                error = null
+            }, enabled = messages.isNotEmpty() && !busy) { Text("Очистить") }
+        }
+
+        if (endpoint.isBlank()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("Подключи Scripty", style = MaterialTheme.typography.titleMedium)
+                    Text("Сначала укажи адрес опубликованного Cloudflare Worker в настройках.",
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { endpointDraft = endpoint; showSettings = true }) {
+                        Text("Настроить подключение")
+                    }
+                }
+            }
+        }
+
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (messages.isEmpty()) {
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Привет! Я Scripty.", style = MaterialTheme.typography.titleMedium)
+                            Text("Могу объяснять JavaScript, помогать писать скрипты и разбирать ошибки. Пока отправляется только текст твоих сообщений — код проекта не передаётся автоматически.",
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+            items(messages) { message ->
+                val isUser = message.role == "user"
+                Row(Modifier.fillMaxWidth(), horizontalArrangement =
+                    if (isUser) Arrangement.End else Arrangement.Start) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(0.92f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(if (isUser) "Ты" else "Scripty",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(4.dp))
+                            Text(message.content, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+            if (busy) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator()
+                        Text("Scripty думает…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+
+        error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { if (it.length <= 4000) draft = it },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !busy,
+            placeholder = { Text("Напиши сообщение Scripty…") },
+            minLines = 2,
+            maxLines = 5
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Button(
+                enabled = !busy && draft.isNotBlank() && endpoint.startsWith("https://"),
+                onClick = {
+                    val text = draft.trim()
+                    draft = ""
+                    error = null
+                    messages.add(ScriptyMessage("user", text))
+                    ScriptyHistory.save(context, messages)
+                    busy = true
+                    scope.launch {
+                        try {
+                            val answer = ScriptyApi.send(endpoint, messages.toList())
+                            messages.add(ScriptyMessage("assistant", answer))
+                            ScriptyHistory.save(context, messages)
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Не удалось связаться с Scripty"
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            ) { Text("Отправить") }
+        }
+        Text("История хранится на этом устройстве. Не отправляй пароли, личные данные или секретные ключи.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { if (endpoint.isNotBlank()) showSettings = false },
+            title = { Text("Подключение Scripty") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Вставь HTTPS-адрес опубликованного Cloudflare Worker. Например: https://имя.аккаунт.workers.dev",
+                        style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        value = endpointDraft,
+                        onValueChange = { endpointDraft = it.trim() },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Адрес Worker") },
+                        placeholder = { Text("https://...workers.dev") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    endpoint = endpointDraft.trim().trimEnd('/')
+                    prefs.edit().putString("endpoint", endpoint).apply()
+                    showSettings = false
+                }, enabled = endpointDraft.isBlank() || endpointDraft.startsWith("https://")) {
+                    Text("Сохранить")
+                }
+            },
+            dismissButton = {
+                if (endpoint.isNotBlank()) TextButton(onClick = { showSettings = false }) {
+                    Text("Отмена")
+                }
+            }
+        )
+    }
+}
+'''
+(_scripty_dir / "ScriptyScreen.kt").write_text(_scripty_source, encoding="utf-8")
+print("Added ScriptyScreen.kt")
+
+_main_file = _scripty_dir / "MainActivity.kt"
+_main_source = _main_file.read_text(encoding="utf-8")
+if 'label = { Text("Scripty") }' not in _main_source:
+    _main_source = _main_source.replace(
+        'label = { Text("Сообщество") })',
+        'label = { Text("Сообщество") })\n'
+        '                    NavigationBarItem(selected = tab == 4, onClick = { tab = 4 },\n'
+        '                        icon = { Text("✦") }, label = { Text("Scripty") })',
+        1
+    )
+    _main_source = _main_source.replace(
+        'else -> "Библиотека сообщества" },',
+        '3 -> "Библиотека сообщества"; else -> "Scripty — AI-помощник" },',
+        1
+    )
+    _main_source = _main_source.replace(
+        '                    else -> CommunityLibrary { communityScript ->',
+        '                    3 -> CommunityLibrary { communityScript ->',
+        1
+    )
+    _when_end = '\n                }\n            }\n        }\n    }\n\n    if (showSettings)'
+    if _when_end not in _main_source:
+        raise RuntimeError("Could not locate MainActivity tab switch end for Scripty integration")
+    _main_source = _main_source.replace(
+        _when_end,
+        '\n                    else -> ScriptyScreen()' + _when_end,
+        1
+    )
+    _main_file.write_text(_main_source, encoding="utf-8")
+    print("Added Scripty bottom navigation tab")
+else:
+    print("Scripty navigation already present")
+
+# The existing community features already need internet; make the permission explicit.
+for _manifest in _ScriptyPath("ScriptRunner/app/src/main").rglob("AndroidManifest.xml"):
+    _manifest_text = _manifest.read_text(encoding="utf-8")
+    if "android.permission.INTERNET" not in _manifest_text:
+        _manifest_text = _manifest_text.replace(
+            "<application",
+            '<uses-permission android:name="android.permission.INTERNET" />\n    <application',
+            1
+        )
+        _manifest.write_text(_manifest_text, encoding="utf-8")
+        print("Added INTERNET permission")
+    break
