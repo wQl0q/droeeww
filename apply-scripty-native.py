@@ -77,6 +77,27 @@ dependencies {
 }
 ''', encoding="utf-8")
 
+# llama.cpp's Android sample calls __android_log_is_loggable(), which is only
+# available from API 30. Keep app minSdk unchanged by using a priority threshold
+# on older Android versions.
+logging_header = project / "llama.cpp/examples/llama.android/lib/src/main/cpp/logging.h"
+logging_text = logging_header.read_text(encoding="utf-8")
+old = """static inline int ai_should_log(int prio) {
+    return __android_log_is_loggable(prio, LOG_TAG, LOG_MIN_LEVEL);
+}"""
+new = """static inline int ai_should_log(int prio) {
+#if defined(__ANDROID_API__) && __ANDROID_API__ >= 30
+    return __android_log_is_loggable(prio, LOG_TAG, LOG_MIN_LEVEL);
+#else
+    return prio >= LOG_MIN_LEVEL;
+#endif
+}"""
+if old in logging_text:
+    logging_text = logging_text.replace(old, new, 1)
+elif new not in logging_text:
+    raise RuntimeError("Unexpected llama.cpp logging.h; compatibility patch not applied")
+logging_header.write_text(logging_text, encoding="utf-8")
+
 # Expose the chosen model file to the chat screen.
 choice_file = java / "ScriptyModelChoice.kt"
 choice_text = choice_file.read_text(encoding="utf-8")
