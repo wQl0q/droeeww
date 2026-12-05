@@ -179,11 +179,10 @@ internal object ScriptyLocalAI {
 (java / "ScriptyLocalAI.kt").write_text(local_source, encoding="utf-8")
 
 # Never force the cloud endpoint settings on first launch. Local mode must open without a Worker URL.
-content = re.sub(
-    r'var showSettings by remember \\{ mutableStateOf\\(endpoint\\.isBlank\\(\\)\\) \\}',
+content = content.replace(
+    'var showSettings by remember { mutableStateOf(endpoint.isBlank()) }',
     'var showSettings by remember { mutableStateOf(false) }',
-    content,
-    count=1
+    1
 )
 
 # Change the chat send action to use local inference by default. Cloud use is a separate,
