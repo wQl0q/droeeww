@@ -519,7 +519,9 @@ _main.write_text(_ms, encoding='utf-8')
 _comm = _feat / 'CommunityLibrary.kt'
 _cs = _comm.read_text(encoding='utf-8')
 if 'import androidx.compose.ui.Alignment' not in _cs:
-    _cs = _cs.replace('package com.example.scriptrunner\\n', 'package com.example.scriptrunner\\n\\nimport androidx.compose.ui.Alignment\\n', 1)
+    _lines = _cs.splitlines()
+    _lines.insert(1, 'import androidx.compose.ui.Alignment')
+    _cs = chr(10).join(_lines) + chr(10)
 _cs = _cs.replace('    var query by remember { mutableStateOf("") }\n', '    var query by remember { mutableStateOf("") }\n    var favoritesOnly by remember { mutableStateOf(false) }\n    var favoriteIds by remember { mutableStateOf(CommunityFavorites.load(ctx)) }\n')
 _cs = _cs.replace('        when {\n            !CommunityConfig.ready(ctx)', '        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text("Все") })\n            FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, label = { Text("★ Избранное") })\n        }\n        when {\n            !CommunityConfig.ready(ctx)')
 _cs = _cs.replace('val filtered = scripts.filter { it.title.contains(query, true) || it.code.contains(query, true) || it.author.contains(query, true) || it.description.contains(query, true) }', 'val filtered = scripts.filter { (!favoritesOnly || it.id in favoriteIds) && (it.title.contains(query, true) || it.code.contains(query, true) || it.author.contains(query, true) || it.description.contains(query, true)) }')
@@ -625,7 +627,7 @@ if 'Копировать код' not in _es:
     _es = _es.replace(_anchor, _toolbar, 1)
     _es = _es.replace(
         '    var tf by remember',
-        '    val editorClipboardContext = androidx.compose.ui.platform.LocalContext.current\\n    var tf by remember',
+        '    val editorClipboardContext = androidx.compose.ui.platform.LocalContext.current' + chr(10) + '    var tf by remember',
         1
     )
     _editor.write_text(_es, encoding='utf-8')
