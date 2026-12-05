@@ -8,6 +8,7 @@ on:
       - 'apply-community-fix.py'
       - 'apply-scripty-model-choice.py'
       - 'apply-scripty-native.py'
+      - 'apply-scripty-redesign.py'
       - '.github/workflows/build.yml'
 
 jobs:
