@@ -20,6 +20,18 @@ jobs:
         run: python3 apply-community-fix.py
       - name: Add Scripty model selection and GGUF download
         run: python3 apply-scripty-model-choice.py
+      - name: Inspect Android native integration points
+        run: |
+          echo '--- GRADLE FILES ---'
+          find ScriptRunner -maxdepth 4 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'gradle.properties' \) -print
+          for f in $(find ScriptRunner -maxdepth 4 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'gradle.properties' \)); do
+            echo "--- $f ---"
+            sed -n '1,240p' "$f"
+          done
+          echo '--- MANIFEST ---'
+          sed -n '1,220p' ScriptRunner/app/src/main/AndroidManifest.xml
+          echo '--- SCRIPTY SOURCE ---'
+          sed -n '1,300p' ScriptRunner/app/src/main/java/com/example/scriptrunner/ScriptyScreen.kt
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
