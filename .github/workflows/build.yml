@@ -7,6 +7,7 @@ on:
       - 'ScriptRunner-project-v3.zip'
       - 'apply-community-fix.py'
       - 'apply-scripty-model-choice.py'
+      - 'apply-scripty-native.py'
       - '.github/workflows/build.yml'
 
 jobs:
@@ -20,18 +21,14 @@ jobs:
         run: python3 apply-community-fix.py
       - name: Add Scripty model selection and GGUF download
         run: python3 apply-scripty-model-choice.py
-      - name: Inspect Android native integration points
+      - name: Fetch llama.cpp Android inference engine
+        run: git clone --depth 1 https://github.com/ggml-org/llama.cpp.git ScriptRunner/llama.cpp
+      - name: Configure local llama.cpp integration
+        run: python3 apply-scripty-native.py
+      - name: Install Android NDK and CMake
         run: |
-          echo '--- GRADLE FILES ---'
-          find ScriptRunner -maxdepth 4 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'gradle.properties' \) -print
-          for f in $(find ScriptRunner -maxdepth 4 -type f \( -name 'build.gradle' -o -name 'build.gradle.kts' -o -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'gradle.properties' \)); do
-            echo "--- $f ---"
-            sed -n '1,240p' "$f"
-          done
-          echo '--- MANIFEST ---'
-          sed -n '1,220p' ScriptRunner/app/src/main/AndroidManifest.xml
-          echo '--- SCRIPTY SOURCE ---'
-          sed -n '1,300p' ScriptRunner/app/src/main/java/com/example/scriptrunner/ScriptyScreen.kt
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

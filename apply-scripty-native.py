@@ -1,0 +1,218 @@
+from pathlib import Path
+import re
+
+project = Path("ScriptRunner")
+app = project / "app"
+java = app / "src/main/java/com/example/scriptrunner"
+java.mkdir(parents=True, exist_ok=True)
+
+# Wire the official llama.cpp Android library as a local Gradle module.
+settings = project / "settings.gradle.kts"
+settings_text = settings.read_text(encoding="utf-8")
+if 'include(":llama")' not in settings_text:
+    settings_text += '\ninclude(":llama")\nproject(":llama").projectDir = file("llama.cpp/examples/llama.android/lib")\n'
+settings.write_text(settings_text, encoding="utf-8")
+
+app_gradle = app / "build.gradle.kts"
+app_text = app_gradle.read_text(encoding="utf-8")
+if 'implementation(project(":llama"))' not in app_text:
+    app_text = app_text.replace('dependencies {', 'dependencies {\n    implementation(project(":llama"))', 1)
+if 'abiFilters' not in app_text:
+    app_text = app_text.replace('defaultConfig {', 'defaultConfig {\n        ndk { abiFilters += listOf("arm64-v8a") }', 1)
+app_gradle.write_text(app_text, encoding="utf-8")
+
+lib_gradle = project / "llama.cpp/examples/llama.android/lib/build.gradle.kts"
+if not lib_gradle.exists():
+    raise RuntimeError("Upstream llama.cpp Android library was not checked out")
+lib_gradle.write_text(r'''plugins {
+    id("com.android.library")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.arm.aichat"
+    compileSdk = 34
+    ndkVersion = "29.0.13113456"
+
+    defaultConfig {
+        minSdk = 26
+        ndk { abiFilters += listOf("arm64-v8a") }
+        externalNativeBuild {
+            cmake {
+                arguments += "-DCMAKE_BUILD_TYPE=Release"
+                arguments += "-DBUILD_SHARED_LIBS=ON"
+                arguments += "-DLLAMA_BUILD_APP=OFF"
+                arguments += "-DLLAMA_BUILD_COMMON=ON"
+                arguments += "-DLLAMA_OPENSSL=OFF"
+                arguments += "-DGGML_NATIVE=OFF"
+                arguments += "-DGGML_BACKEND_DL=ON"
+                arguments += "-DGGML_CPU_ALL_VARIANTS=ON"
+                arguments += "-DGGML_LLAMAFILE=OFF"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path("src/main/cpp/CMakeLists.txt")
+            version = "3.31.6"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    packaging {
+        jniLibs { useLegacyPackaging = false }
+        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+}
+''', encoding="utf-8")
+
+# Expose the chosen model file to the chat screen.
+choice_file = java / "ScriptyModelChoice.kt"
+choice_text = choice_file.read_text(encoding="utf-8")
+if "internal fun scriptySelectedModelFile" not in choice_text:
+    choice_text += r'''
+
+internal fun scriptySelectedModelFile(context: Context): File? {
+    val id = context.getSharedPreferences("scripty_settings", Context.MODE_PRIVATE)
+        .getString("preferred_local_model", null) ?: return null
+    val model = scriptyModels.firstOrNull { it.id == id } ?: return null
+    return scriptyModelFile(context, model)
+}
+'''
+choice_file.write_text(choice_text, encoding="utf-8")
+
+# Local-first inference using the upstream Android JNI implementation.
+local_source = r'''package com.example.scriptrunner
+
+import android.content.Context
+import com.arm.aichat.AiChat
+import com.arm.aichat.InferenceEngine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
+
+internal object ScriptyLocalAI {
+    private val mutex = Mutex()
+    private var loadedPath: String? = null
+
+    suspend fun generate(
+        context: Context,
+        modelPath: String,
+        history: List<Pair<String, String>>
+    ): String = mutex.withLock {
+        val engine = AiChat.getInferenceEngine(context.applicationContext)
+        withTimeout(180_000L) {
+            engine.state.first {
+                it is InferenceEngine.State.Initialized ||
+                    it is InferenceEngine.State.ModelReady ||
+                    it is InferenceEngine.State.Error
+            }
+        }
+        if (engine.state.value is InferenceEngine.State.Error) {
+            throw IllegalStateException("Локальный движок не смог запуститься.")
+        }
+
+        val needsLoad = loadedPath != modelPath ||
+            engine.state.value is InferenceEngine.State.Initialized
+        if (needsLoad) {
+            if (engine.state.value is InferenceEngine.State.ModelReady) {
+                engine.cleanUp()
+            }
+            engine.loadModel(modelPath)
+            engine.setSystemPrompt(
+                "Ты Scripty — локальный помощник по JavaScript и Android-приложению ScriptRunner. " +
+                    "Отвечай по-русски, объясняй понятно, предлагай безопасные решения. " +
+                    "Не запускай код и не утверждай, что проверил его, если это не так."
+            )
+            loadedPath = modelPath
+
+            val previous = history.dropLast(1).takeLast(6)
+            if (previous.isNotEmpty()) {
+                val replay = previous.joinToString("\n") { item ->
+                    (if (item.first == "assistant") "Scripty: " else "Пользователь: ") + item.second
+                }
+                engine.sendUserPrompt("Продолжение предыдущего диалога:\n" + replay, 384).toList()
+            }
+        }
+
+        val latest = history.lastOrNull()?.second
+            ?: throw IllegalArgumentException("Пустое сообщение")
+        val answer = engine.sendUserPrompt(latest, 768).toList().joinToString("")
+        answer.trim().ifBlank { throw IllegalStateException("Локальная модель вернула пустой ответ.") }
+    }
+}
+'''
+(java / "ScriptyLocalAI.kt").write_text(local_source, encoding="utf-8")
+
+# Change the chat send action to use local inference by default. Cloud use is a separate,
+# explicit opt-in so conversation text is never silently uploaded after a local failure.
+screen = java / "ScriptyScreen.kt"
+content = screen.read_text(encoding="utf-8")
+if "var cloudEnabled by remember" not in content:
+    content = content.replace(
+        'var showSettings by remember { mutableStateOf(endpoint.isBlank()) }',
+        'var showSettings by remember { mutableStateOf(endpoint.isBlank()) }\n    var cloudEnabled by remember { mutableStateOf(false) }\n    var showCloudConsent by remember { mutableStateOf(false) }',
+        1
+    )
+header_anchor = 'TextButton(onClick = onChangeModel) { Text("Модель") }'
+if 'Text("Облако")' not in content and header_anchor in content:
+    content = content.replace(
+        header_anchor,
+        header_anchor + '\n            TextButton(onClick = { showCloudConsent = true }) { Text(if (cloudEnabled) "Облако: вкл." else "Облако") }',
+        1
+    )
+content = content.replace(
+    'enabled = !busy && draft.isNotBlank() && endpoint.startsWith("https://"),',
+    'enabled = !busy && draft.isNotBlank() && (if (cloudEnabled) endpoint.startsWith("https://") else scriptySelectedModelFile(context)?.exists() == true),',
+    1
+)
+content = content.replace(
+    'val answer = ScriptyApi.send(endpoint, messages.toList())',
+    'val answer = if (cloudEnabled) ScriptyApi.send(endpoint, messages.toList()) else {\n                                val modelFile = scriptySelectedModelFile(context)\n                                    ?: throw IllegalStateException("Сначала выбери локальную модель.")\n                                ScriptyLocalAI.generate(context, modelFile.absolutePath, messages.map { it.role to it.content })\n                            }',
+    1
+)
+consent_anchor = '    if (showSettings) {'
+consent_dialog = r'''    if (showCloudConsent) {
+        AlertDialog(
+            onDismissRequest = { showCloudConsent = false },
+            title = { Text("Облачный режим Scripty") },
+            text = {
+                Text(
+                    "В облачный сервис будут отправляться сообщения этого диалога. " +
+                        "Локальный режим ничего не отправляет. Включай облако только если согласен передавать текст Worker-сервису."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    cloudEnabled = true
+                    showCloudConsent = false
+                }, enabled = endpoint.startsWith("https://")) { Text("Разрешить облако") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    cloudEnabled = false
+                    showCloudConsent = false
+                }) { Text(if (cloudEnabled) "Отключить облако" else "Оставить локально") }
+            }
+        )
+    }
+
+'''
+if 'if (showCloudConsent)' not in content and consent_anchor in content:
+    content = content.replace(consent_anchor, consent_dialog + consent_anchor, 1)
+screen.write_text(content, encoding="utf-8")
+
+print("Configured llama.cpp Android module and connected Scripty to local-first GGUF inference with explicit cloud opt-in.")
