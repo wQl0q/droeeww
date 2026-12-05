@@ -504,3 +504,13 @@ if _community.exists():
     print("Configured no-cache community catalog requests")
 else:
     raise RuntimeError("CommunityLibrary.kt not found")
+
+
+# Temporary source inspection for the next feature pass.
+for _name in ("CodeEditor.kt", "FileManager.kt", "Widget.kt", "Snippets.kt", "CommunityLibrary.kt", "Debugger.kt"):
+    _p = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner") / _name
+    if _p.exists():
+        print(f"FEATURE SOURCE BEGIN {_name}")
+        for _n, _line in enumerate(_p.read_text(encoding="utf-8").splitlines(), 1):
+            print(f"FEATURE {_name}:{_n}: {_line}")
+        print(f"FEATURE SOURCE END {_name}")
