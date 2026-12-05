@@ -22,13 +22,23 @@ jobs:
       - name: Add Scripty model selection and GGUF download
         run: python3 apply-scripty-model-choice.py
       - name: Fetch llama.cpp Android inference engine
-        run: git clone --depth 1 https://github.com/ggml-org/llama.cpp.git ScriptRunner/llama.cpp
+        run: |
+          git init ScriptRunner/llama.cpp
+          git -C ScriptRunner/llama.cpp remote add origin https://github.com/ggml-org/llama.cpp.git
+          git -C ScriptRunner/llama.cpp fetch --depth 1 origin 0a069810e605f3d5486bfea489164dba46647614
+          git -C ScriptRunner/llama.cpp checkout FETCH_HEAD
       - name: Configure local llama.cpp integration
         run: python3 apply-scripty-native.py
       - name: Install Android NDK and CMake
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "ndk;29.0.13113456" "cmake;3.31.6"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
