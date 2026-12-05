@@ -310,3 +310,172 @@ if _inspect.exists():
     for _n, _line in enumerate(_inspect.read_text(encoding="utf-8").splitlines(), 1):
         print(f"MAIN {_n}: {_line}")
     print("MAINACTIVITY SOURCE END")
+
+
+# REAL APP REDESIGN: replace App() by declaration lookup rather than brittle newline matching.
+from pathlib import Path as _RedesignPath
+_redesign_main = _RedesignPath("ScriptRunner/app/src/main/java/com/example/scriptrunner/MainActivity.kt")
+_redesign_src = _redesign_main.read_text(encoding="utf-8")
+_redesign_fun = _redesign_src.find("fun App() {")
+if _redesign_fun < 0:
+    raise RuntimeError("Could not locate real App() composable")
+_redesign_start = _redesign_src.rfind("@Composable", 0, _redesign_fun)
+if _redesign_start < 0:
+    raise RuntimeError("Could not locate @Composable annotation for App()")
+_redesign_app = r'''@Composable
+fun App() {
+    val ctx = LocalContext.current
+    var settings by remember { mutableStateOf(SettingsStore.load(ctx)) }
+    var open by remember { mutableStateOf<File?>(null) }
+    var tab by remember { mutableIntStateOf(0) }
+    var editId by remember { mutableStateOf<Int?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var showSettings by remember { mutableStateOf(false) }
+    var publishFile by remember { mutableStateOf<File?>(null) }
+    var publishAuthor by remember { mutableStateOf("") }
+    var publishError by remember { mutableStateOf<String?>(null) }
+    var publishing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun update(s: EditorSettings) { settings = s; SettingsStore.save(ctx, s) }
+    val f = open
+    val eid = editId
+
+    if (eid != null) {
+        WidgetEditor(eid) { editId = null }
+    } else if (f != null) {
+        Editor(f, settings, { update(it) }) { open = null; refresh++ }
+    } else {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    NavigationBarItem(selected = tab == 0, onClick = { tab = 0 },
+                        icon = { Text("</>", fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) },
+                        label = { Text("Проекты") })
+                    NavigationBarItem(selected = tab == 1, onClick = { tab = 1 },
+                        icon = { Text("▦") }, label = { Text("Виджеты") })
+                    NavigationBarItem(selected = tab == 2, onClick = { tab = 2 },
+                        icon = { Text("⌘") }, label = { Text("Примеры") })
+                    NavigationBarItem(selected = tab == 3, onClick = { tab = 3 },
+                        icon = { Text("◎") }, label = { Text("Сообщество") })
+                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("SCRIPT / RUNNER", color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelMedium, letterSpacing = 2.sp)
+                        Text(
+                            when (tab) { 0 -> "Рабочее пространство"; 1 -> "Твои виджеты"; 2 -> "Галерея примеров"; else -> "Библиотека сообщества" },
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                    }
+                    TextButton(onClick = { showSettings = true }) { Text("⚙", fontSize = 23.sp) }
+                }
+                if (tab == 0) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.extraLarge,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                        ) {
+                            Column(Modifier.padding(18.dp)) {
+                                Text("ТВОЯ СРЕДА РАЗРАБОТКИ",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    letterSpacing = 1.4.sp)
+                                Spacer(Modifier.height(7.dp))
+                                Text("Идеи превращаются\nв работающий код.",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Spacer(Modifier.height(5.dp))
+                                Text("Пиши JavaScript, запускай скрипты и создавай виджеты.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Spacer(Modifier.height(14.dp))
+                                Button(onClick = {
+                                    val file = ScriptFs.unique(ScriptFs.root(ctx), "Новый_скрипт.js")
+                                    file.writeText(SAMPLE)
+                                    refresh++
+                                    open = file
+                                }) { Text("＋  Создать скрипт") }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Мои проекты", style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.weight(1f))
+                            Text("JavaScript", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelMedium)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                    }
+                }
+                when (tab) {
+                    0 -> FileManagerScreen(onOpen = { open = it }, refreshKey = refresh, onPublish = {
+                        publishFile = it
+                        publishError = null
+                    })
+                    1 -> WidgetList { editId = it }
+                    2 -> SnippetsScreen { snippet ->
+                        val file = ScriptFs.unique(ScriptFs.root(ctx), "snippet_" + System.currentTimeMillis() / 1000 + ".js")
+                        file.writeText(snippet.code)
+                        refresh++
+                        tab = 0
+                        Toast.makeText(ctx, "Создан \${file.name}", Toast.LENGTH_SHORT).show()
+                    }
+                    else -> CommunityLibrary { communityScript ->
+                        val safeBase = communityScript.title.trim()
+                            .replace(Regex("[^A-Za-z0-9А-Яа-яЁё_-]+"), "_").take(48)
+                            .ifBlank { "community_script" }
+                        val file = ScriptFs.unique(ScriptFs.root(ctx), "\${safeBase}.js")
+                        file.writeText(communityScript.code)
+                        refresh++
+                        tab = 0
+                        Toast.makeText(ctx, "Добавлен \${file.name}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSettings) SettingsDialog(settings, { update(it) }) { showSettings = false }
+    publishFile?.let { file ->
+        AlertDialog(
+            onDismissRequest = { if (!publishing) publishFile = null },
+            title = { Text("Опубликовать \${file.name}") },
+            text = { Column {
+                Text("Файл станет доступен всем пользователям общей библиотеки. Не публикуй секреты и личные данные.")
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(publishAuthor, { publishAuthor = it }, singleLine = true,
+                    label = { Text("Твой псевдоним") })
+                publishError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            } },
+            confirmButton = {
+                TextButton(enabled = publishAuthor.isNotBlank() && !publishing, onClick = {
+                    publishing = true
+                    scope.launch {
+                        try {
+                            CommunityApi.publish(ctx, file.nameWithoutExtension, file.readText(), publishAuthor)
+                            Toast.makeText(ctx, "Заявка открыта в GitHub — отправь её и дождись проверки", Toast.LENGTH_LONG).show()
+                            publishFile = null
+                        } catch (t: Throwable) {
+                            publishError = t.message ?: "Не удалось опубликовать"
+                        } finally { publishing = false }
+                    }
+                }) { Text(if (publishing) "Отправка…" else "Опубликовать") }
+            },
+            dismissButton = {
+                TextButton(enabled = !publishing, onClick = { publishFile = null }) { Text("Отмена") }
+            }
+        )
+    }
+}
+'''
+_redesign_src = _redesign_src[:_redesign_start] + _redesign_app + "\n"
+_redesign_main.write_text(_redesign_src, encoding="utf-8")
+print("REDESIGN APPLIED: replaced actual MainActivity.App() with dashboard and bottom navigation")
