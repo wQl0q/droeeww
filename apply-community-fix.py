@@ -480,12 +480,27 @@ _redesign_src = _redesign_src[:_redesign_start] + _redesign_app + "\n"
 _redesign_main.write_text(_redesign_src, encoding="utf-8")
 print("REDESIGN APPLIED: replaced actual MainActivity.App() with dashboard and bottom navigation")
 
-# Temporary diagnostic: expose community catalog loader source in Actions logs.
-_diag = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/CommunityLibrary.kt")
-if _diag.exists():
-    print("COMMUNITY LIBRARY SOURCE BEGIN")
-    for _n, _line in enumerate(_diag.read_text(encoding="utf-8").splitlines(), 1):
-        print(f"COMMUNITY {_n}: {_line}")
-    print("COMMUNITY LIBRARY SOURCE END")
+
+
+# Ensure the community catalog always fetches fresh data from GitHub Raw.
+_community = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/CommunityLibrary.kt")
+if _community.exists():
+    _cs = _community.read_text(encoding="utf-8")
+    _cs = _cs.replace(
+        'conn.setRequestProperty("User-Agent", "ScriptRunner-Android")',
+        'conn.setRequestProperty("User-Agent", "ScriptRunner-Android")\n'
+        '            conn.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")\n'
+        '            conn.setRequestProperty("Pragma", "no-cache")'
+    )
+    _cs = _cs.replace(
+        'val json = read("\\u0024{rawBase(ctx)}/library/index.json")',
+        'val json = read("\\u0024{rawBase(ctx)}/library/index.json?nocache=\\u0024{System.currentTimeMillis()}")'
+    )
+    _cs = _cs.replace(
+        'val code = read("\\u0024{rawBase(ctx)}/library/\\u0024{file.split(\'/\').joinToString("/") { segment -> URLEncoder.encode(segment, "UTF-8").replace("+", "%20") }}")',
+        'val code = read("\\u0024{rawBase(ctx)}/library/\\u0024{file.split(\'/\').joinToString("/") { segment -> URLEncoder.encode(segment, "UTF-8").replace("+", "%20") }}?nocache=\\u0024{System.currentTimeMillis()}")'
+    )
+    _community.write_text(_cs, encoding="utf-8")
+    print("Configured no-cache community catalog requests")
 else:
-    print("COMMUNITY LIBRARY SOURCE NOT FOUND")
+    raise RuntimeError("CommunityLibrary.kt not found")
