@@ -98,6 +98,86 @@ elif new not in logging_text:
     raise RuntimeError("Unexpected llama.cpp logging.h; compatibility patch not applied")
 logging_header.write_text(logging_text, encoding="utf-8")
 
+# Capture the actual llama.cpp load diagnostics. The upstream wrapper currently
+# maps every native load failure to UnsupportedArchitectureException, including
+# corrupt/incomplete files and metadata errors, which hides the real cause.
+cpp_file = project / "llama.cpp/examples/llama.android/lib/src/main/cpp/ai_chat.cpp"
+cpp_text = cpp_file.read_text(encoding="utf-8")
+if "aichat_capture_log_callback" not in cpp_text:
+    cpp_text = cpp_text.replace(
+        "#include <unistd.h>",
+        "#include <unistd.h>\n#include <mutex>",
+        1
+    )
+    cpp_text = cpp_text.replace(
+        "template<class T>",
+        r"""
+static std::mutex g_last_error_mutex;
+static std::string g_last_error;
+
+static void aichat_capture_log_callback(enum ggml_log_level level,
+                                        const char * text,
+                                        void * user) {
+    aichat_android_log_callback(level, text, user);
+    if (level == GGML_LOG_LEVEL_ERROR || level == GGML_LOG_LEVEL_WARN) {
+        std::lock_guard<std::mutex> lock(g_last_error_mutex);
+        if (g_last_error.size() < 6000) {
+            g_last_error.append(text ? text : "");
+        }
+    }
+}
+
+template<class T>""",
+        1
+    )
+    cpp_text = cpp_text.replace(
+        "llama_log_set(aichat_android_log_callback, nullptr);",
+        "llama_log_set(aichat_capture_log_callback, nullptr);",
+        1
+    )
+    load_anchor = 'extern "C"\nJNIEXPORT jint JNICALL\nJava_com_arm_aichat_internal_InferenceEngineImpl_load'
+    last_error_jni = r'''extern "C"
+JNIEXPORT jstring JNICALL
+Java_com_arm_aichat_internal_InferenceEngineImpl_lastError(JNIEnv *env, jobject) {
+    std::lock_guard<std::mutex> lock(g_last_error_mutex);
+    return env->NewStringUTF(g_last_error.c_str());
+}
+
+'''
+    if load_anchor not in cpp_text:
+        raise RuntimeError("Could not locate native model-load JNI method")
+    cpp_text = cpp_text.replace(load_anchor, last_error_jni + load_anchor, 1)
+    cpp_text = cpp_text.replace(
+        '    llama_model_params model_params = llama_model_default_params();',
+        '    { std::lock_guard<std::mutex> lock(g_last_error_mutex); g_last_error.clear(); }\n    llama_model_params model_params = llama_model_default_params();',
+        1
+    )
+    cpp_file.write_text(cpp_text, encoding="utf-8")
+
+impl_file = project / "llama.cpp/examples/llama.android/lib/src/main/java/com/arm/aichat/internal/InferenceEngineImpl.kt"
+impl_text = impl_file.read_text(encoding="utf-8")
+if "private external fun lastError(): String" not in impl_text:
+    impl_text = impl_text.replace(
+        "    @FastNative\n    private external fun load(modelPath: String): Int",
+        "    @FastNative\n    private external fun load(modelPath: String): Int\n\n    @FastNative\n    private external fun lastError(): String",
+        1
+    )
+    impl_text = impl_text.replace(
+        'if (it != 0) throw UnsupportedArchitectureException()',
+        'if (it != 0) throw UnsupportedArchitectureException(lastError().trim().ifBlank { "llama.cpp не смог прочитать GGUF. Проверь файл модели и его совместимость." })',
+        1
+    )
+    impl_file.write_text(impl_text, encoding="utf-8")
+
+api_file = project / "llama.cpp/examples/llama.android/lib/src/main/java/com/arm/aichat/InferenceEngine.kt"
+api_text = api_file.read_text(encoding="utf-8")
+api_text = api_text.replace(
+    "class UnsupportedArchitectureException : Exception()",
+    "class UnsupportedArchitectureException(message: String? = null) : Exception(message)",
+    1
+)
+api_file.write_text(api_text, encoding="utf-8")
+
 # Expose the chosen model file to the chat screen.
 choice_file = java / "ScriptyModelChoice.kt"
 choice_text = choice_file.read_text(encoding="utf-8")
