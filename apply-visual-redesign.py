@@ -63,8 +63,8 @@ fun App() {
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    val names = listOf("Проекты", "Виджеты", "Примеры", "Сообщество")
-                    val codes = listOf("01", "02", "03", "04")
+                    val names = listOf("Проекты", "Scripty", "Виджеты", "Примеры", "Сообщество", "Галерея")
+                    val codes = listOf("01", "AI", "02", "03", "04", "05")
                     names.forEachIndexed { index, name ->
                         NavigationBarItem(
                             selected = tab == index,
@@ -89,9 +89,11 @@ fun App() {
                         Spacer(Modifier.height(3.dp))
                         Text(when (tab) {
                             0 -> "Проекты"
-                            1 -> "Виджеты"
-                            2 -> "Примеры кода"
-                            else -> "Сообщество"
+                            1 -> "Scripty"
+                            2 -> "Виджеты"
+                            3 -> "Примеры кода"
+                            4 -> "Сообщество"
+                            else -> "Галерея и плагины"
                         }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
                     }
                     TextButton(onClick = { showSettings = true }) {
@@ -109,7 +111,7 @@ fun App() {
                                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                     letterSpacing = 1.2.sp)
                                 Spacer(Modifier.height(5.dp))
-                                Text("Пиши. Запускай. Собирай.", style = MaterialTheme.typography.titleLarge,
+                                Text("Твоя среда для JavaScript.", style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Medium)
                             }
                             Button(
@@ -146,15 +148,16 @@ fun App() {
                         publishFile = it
                         publishError = null
                     })
-                    1 -> WidgetList { editId = it }
-                    2 -> SnippetsScreen { snippet ->
+                    1 -> ScriptyRedesignedEntryScreen()
+                    2 -> WidgetList { editId = it }
+                    3 -> SnippetsScreen { snippet ->
                         val file = ScriptFs.unique(projectRoot, "snippet_" + System.currentTimeMillis() / 1000 + ".js")
                         file.writeText(snippet.code)
                         refresh++
                         tab = 0
                         Toast.makeText(ctx, "Создан \${file.name}", Toast.LENGTH_SHORT).show()
                     }
-                    else -> CommunityLibrary { communityScript ->
+                    4 -> CommunityLibrary { communityScript ->
                         val safeBase = communityScript.title.trim()
                             .replace(Regex("[^A-Za-z0-9А-Яа-яЁё_-]+"), "_").take(48)
                             .ifBlank { "community_script" }
@@ -164,6 +167,7 @@ fun App() {
                         tab = 0
                         Toast.makeText(ctx, "Добавлен \${file.name}", Toast.LENGTH_SHORT).show()
                     }
+                    else -> ScriptRunnerExtensionsScreen()
                 }
             }
         }
