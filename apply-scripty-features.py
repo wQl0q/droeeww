@@ -172,6 +172,11 @@ fun ScriptRunnerExtensionsScreen() {
     }
 }
 '''
+extensions = extensions.replace(
+    "@Composable\nfun ScriptRunnerExtensionsScreen()",
+    "@OptIn(ExperimentalMaterial3Api::class)\n@Composable\nfun ScriptRunnerExtensionsScreen()",
+    1
+)
 (root / "ScriptRunnerExtensions.kt").write_text(extensions, encoding="utf-8")
 
 # 3) Add a native Android App Widget provider. It is separate from JS widgets.
