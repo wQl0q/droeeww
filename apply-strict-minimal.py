@@ -37,7 +37,7 @@ theme = """MaterialTheme(
                     extraLarge = RoundedCornerShape(2.dp)
                 )
             )"""
-pattern = r"MaterialTheme\\s*\\(\\s*colorScheme\\s*=\\s*darkColorScheme\\(\\)\\s*\\)"
+pattern = r"MaterialTheme\s*\(\s*colorScheme\s*=\s*darkColorScheme\(\)\s*\)"
 if re.search(pattern, src):
     src = re.sub(pattern, theme, src, count=1)
 elif "primary = Color(0xFFF2F2F2)" not in src:
