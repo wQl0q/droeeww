@@ -10,7 +10,8 @@ on:
       - 'apply-scripty-native.py'
       - 'apply-scripty-redesign.py'
       - 'apply-scripty-features.py'
-      - 'apply-visual-redesign.py'\n      - 'apply-strict-minimal.py'
+      - 'apply-visual-redesign.py'
+      - 'apply-strict-minimal.py'
       - '.github/workflows/build.yml'
 
 jobs:
@@ -38,7 +39,9 @@ jobs:
         run: python3 apply-scripty-features.py
       - name: Apply complete visual redesign
         run: python3 apply-visual-redesign.py
-      - name: Apply strict monochrome minimal redesign\n        run: python3 apply-strict-minimal.py\n      - name: Install Android NDK and CMake
+      - name: Apply strict monochrome minimal redesign
+        run: python3 apply-strict-minimal.py
+      - name: Install Android NDK and CMake
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
