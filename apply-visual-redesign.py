@@ -3,6 +3,8 @@ import re
 
 main = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner/MainActivity.kt")
 src = main.read_text(encoding="utf-8")
+if "import androidx.compose.ui.text.font.FontWeight" not in src:
+    src = src.replace("package com.example.scriptrunner\\n", "package com.example.scriptrunner\\n\\nimport androidx.compose.ui.text.font.FontWeight\\n", 1)
 match = re.search(r"@Composable\s+fun App\(\)\s*\{", src)
 if not match: raise RuntimeError("App composable not found")
 start = match.start()
