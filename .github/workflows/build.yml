@@ -9,6 +9,7 @@ on:
       - 'apply-scripty-model-choice.py'
       - 'apply-scripty-native.py'
       - 'apply-scripty-redesign.py'
+      - 'apply-scripty-features.py'
       - '.github/workflows/build.yml'
 
 jobs:
@@ -32,6 +33,8 @@ jobs:
         run: python3 apply-scripty-native.py
       - name: Replace legacy Scripty UI
         run: python3 apply-scripty-redesign.py
+      - name: Add Scripty tools, widget gallery and plugin registry
+        run: python3 apply-scripty-features.py
       - name: Install Android NDK and CMake
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
