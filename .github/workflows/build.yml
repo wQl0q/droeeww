@@ -10,6 +10,7 @@ on:
       - 'apply-scripty-native.py'
       - 'apply-scripty-redesign.py'
       - 'apply-scripty-features.py'
+      - 'apply-visual-redesign.py'
       - '.github/workflows/build.yml'
 
 jobs:
@@ -35,6 +36,8 @@ jobs:
         run: python3 apply-scripty-redesign.py
       - name: Add Scripty tools, widget gallery and plugin registry
         run: python3 apply-scripty-features.py
+      - name: Apply complete visual redesign
+        run: python3 apply-visual-redesign.py
       - name: Install Android NDK and CMake
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
