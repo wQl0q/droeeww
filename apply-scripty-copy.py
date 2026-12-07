@@ -6,6 +6,9 @@ if not path.exists():
 
 source = path.read_text(encoding="utf-8")
 
+if "import androidx.compose.foundation.text.selection.SelectionContainer" not in source:
+    source = source.replace("import androidx.compose.foundation.layout.", "import androidx.compose.foundation.text.selection.SelectionContainer\nimport androidx.compose.foundation.layout.", 1)
+
 imports = """import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -18,7 +21,9 @@ if "import android.content.ClipboardManager" not in source:
     )
 
 anchor = "                            Text(message.text)\n"
-copy_button = """                            Text(message.text)
+copy_button = """                            SelectionContainer {
+                                Text(message.text)
+                            }
                             if (!user) {
                                 TextButton(
                                     onClick = {
@@ -38,4 +43,4 @@ if 'Text("Копировать")' not in source:
     source = source.replace(anchor, copy_button, 1)
 
 path.write_text(source, encoding="utf-8")
-print("Added a copy action to every Scripty assistant response.")
+print("Added text selection and a copy action to Scripty assistant responses.")
