@@ -34,19 +34,19 @@ private data class ScriptyModel(
 
 private val scriptyModels = listOf(
     ScriptyModel(
-        "qwen3-0.6b-q4", "Qwen3 0.6B Q4_K_M", "≈ 480 МБ",
+        "qwen3-0.6b-q4", "Lite", "≈ 480 МБ",
         "Qwen_Qwen3-0.6B-Q4_K_M.gguf",
         "https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf",
         450_000_000L, "Компактная модель для простых запросов."
     ),
     ScriptyModel(
-        "qwen3-1.7b-q4", "Qwen3 1.7B Q4_K_M", "≈ 1,28 ГБ",
+        "qwen3-1.7b-q4", "Normal", "≈ 1,28 ГБ",
         "Qwen3-1.7B-Q4_K_M.gguf",
         "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
         1_200_000_000L, "Баланс размера и возможностей."
     ),
     ScriptyModel(
-        "qwen3-4b-q4", "Qwen3 4B Q4_K_M", "≈ 2,5 ГБ",
+        "qwen3-4b-q4", "Pro", "≈ 2,5 ГБ",
         "Qwen3-4B-Q4_K_M.gguf",
         "https://huggingface.co/ggml-org/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
         2_350_000_000L, "Более сильная модель, которой нужно больше памяти и места."
