@@ -16,6 +16,7 @@ on:
       - 'apply-learning-hybrid.py'
       - 'apply-scripty-copy.py'
       - 'apply-app-builder.py'
+      - 'apply-modern-ui.py'
       - '.github/workflows/build.yml'
 
 jobs:
@@ -53,6 +54,8 @@ jobs:
         run: python3 apply-scripty-copy.py
       - name: Add native JavaScript App Builder
         run: python3 apply-app-builder.py
+      - name: Apply dark green drawer interface
+        run: python3 apply-modern-ui.py
       - name: Install Android NDK and CMake
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
