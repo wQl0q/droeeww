@@ -18,7 +18,7 @@ for old, new in pairs:
     if old in src: src = src.replace(old, new, 1)
     elif new not in src: raise RuntimeError("App Builder navigation anchor missing: " + old[:60])
 
-button_anchor = 'Stack.prototype.addText = function (t) {'
+button_anchor = 'Stack.prototype.addText'
 button_api = '''Stack.prototype.addButton = function (title, action) {
   var o = { type: 'button', title: String(title), action: action ? String(action) : '' };
   this.items.push(o); return o; };
