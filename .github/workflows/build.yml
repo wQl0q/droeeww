@@ -45,6 +45,8 @@ jobs:
         run: python3 apply-strict-minimal.py
       - name: Remove generic AI-style decoration and copy
         run: python3 apply-no-slop.py
+      - name: Add hybrid learning hub and practice lessons
+        run: python3 apply-learning-hybrid.py
       - name: Add copy button to Scripty responses
         run: python3 apply-scripty-copy.py
       - name: Install Android NDK and CMake
