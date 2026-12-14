@@ -13,6 +13,7 @@ on:
       - 'apply-visual-redesign.py'
       - 'apply-strict-minimal.py'
       - 'apply-no-slop.py'
+      - 'apply-learning-hybrid.py'
       - 'apply-scripty-copy.py'
       - '.github/workflows/build.yml'
 
