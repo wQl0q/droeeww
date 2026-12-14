@@ -23,9 +23,18 @@ button_api = '''Stack.prototype.addButton = function (title, action) {
   var o = { type: 'button', title: String(title), action: action ? String(action) : '' };
   this.items.push(o); return o; };
 '''
-if "Stack.prototype.addButton" not in src:
-    if button_anchor not in src: raise RuntimeError("Could not locate Stack API anchor")
-    src = src.replace(button_anchor, button_api + button_anchor, 1)
+# The JavaScript runtime is not necessarily embedded in MainActivity.kt.
+# Search all Kotlin source files and patch the file that actually owns Stack.
+runtime_files = list(base.rglob("*.kt"))
+runtime_file = next((p for p in runtime_files
+                     if button_anchor in p.read_text(encoding="utf-8")), None)
+if runtime_file is None:
+    raise RuntimeError("Could not locate Stack API in Kotlin runtime sources")
+runtime_src = runtime_file.read_text(encoding="utf-8")
+if "Stack.prototype.addButton" not in runtime_src:
+    runtime_src = runtime_src.replace(button_anchor, button_api + button_anchor, 1)
+    runtime_file.write_text(runtime_src, encoding="utf-8")
+print("Installed addButton API in " + str(runtime_file))
 
 main.write_text(src, encoding="utf-8")
 
