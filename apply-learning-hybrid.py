@@ -1,28 +1,28 @@
 from pathlib import Path
+
 base = Path("ScriptRunner/app/src/main/java/com/example/scriptrunner")
 main = base / "MainActivity.kt"
 src = main.read_text(encoding="utf-8")
-src = src.replace(
-    'val names = listOf("Проекты", "Scripty", "Виджеты", "Примеры", "Сообщество", "Галерея")',
-    'val names = listOf("Проекты", "Scripty", "Виджеты", "Примеры", "Сообщество", "Галерея", "Обучение")'
-)
-src = src.replace(
-    'val codes = listOf("01", "AI", "02", "03", "04", "05")',
-    'val codes = listOf("01", "AI", "02", "03", "04", "05", "LEARN")'
-)
-src = src.replace(
-    '                            else -> "Галерея и плагины"\n                        }, style = MaterialTheme.typography.headlineMedium',
-    '                            5 -> "Галерея и плагины"\n                            else -> "Обучение"\n                        }, style = MaterialTheme.typography.headlineMedium'
-)
-src = src.replace(
-    '                    else -> ScriptRunnerExtensionsScreen()\n                }',
-    '                    5 -> ScriptRunnerExtensionsScreen()\n                    else -> LearningHubScreen(onOpenEditor = { file -> open = file; refresh++ }, onOpenMentor = { tab = 1 })\n                }'
-)
+
+replacements = [
+    ('val names = listOf("Проекты", "Scripty", "Виджеты", "Примеры", "Сообщество", "Галерея")',
+     'val names = listOf("Проекты", "Scripty", "Виджеты", "Примеры", "Сообщество", "Галерея", "Обучение")'),
+    ('val codes = listOf("01", "AI", "02", "03", "04", "05")',
+     'val codes = listOf("01", "AI", "02", "03", "04", "05", "LEARN")'),
+    ('                            else -> "Галерея и плагины"\n                        }, style = MaterialTheme.typography.headlineMedium',
+     '                            5 -> "Галерея и плагины"\n                            else -> "Обучение"\n                        }, style = MaterialTheme.typography.headlineMedium'),
+    ('                    else -> ScriptRunnerExtensionsScreen()\n                }',
+     '                    5 -> ScriptRunnerExtensionsScreen()\n                    else -> LearningHubScreen(onOpenEditor = { file -> open = file; refresh++ }, onOpenMentor = { tab = 1 })\n                }')
+]
+for old, new in replacements:
+    if old in src:
+        src = src.replace(old, new)
 if "LearningHubScreen(" not in src:
-    raise RuntimeError("Learning hub navigation anchors were not found")
+    raise RuntimeError("Learning hub navigation patch failed: expected navigation anchors not found")
 main.write_text(src, encoding="utf-8")
 
 learning = r'''package com.example.scriptrunner
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -43,87 +43,149 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private data class LearnLesson(val id: String, val title: String, val concept: String,
-    val task: String, val starter: String, val hint: String, val expected: String)
+private data class CourseLesson(
+    val id: String, val module: Int, val title: String, val concept: String,
+    val task: String, val starter: String, val hint: String, val expected: String,
+    val project: String = ""
+)
 
-private val learnLessons = listOf(
-    LearnLesson("vars", "Переменные", "Переменная хранит значение. const используют для постоянных значений, let — для изменяемых.",
-        "Создай name со значением «Мира» и выведи «Привет, Мира!».",
-        "const name = \"Мира\";\nconsole.log(\"Привет, \" + name + \"!\");",
-        "Соедини текст и переменную оператором +.", "Привет, Мира!"),
-    LearnLesson("if", "Условия if / else", "Условие выбирает, какой блок кода выполнить. else срабатывает, когда if ложно.",
-        "Если age не меньше 18, выведи «Доступ разрешён».",
-        "const age = 20;\nif (age >= 18) {\n console.log(\"Доступ разрешён\");\n} else {\n console.log(\"Доступ закрыт\");\n}",
-        "Оператор «не меньше» — это >=.", "Доступ разрешён"),
-    LearnLesson("loops", "Цикл for", "Цикл повторяет действия. В for задаются старт, условие и изменение счётчика.",
-        "Выведи числа 1, 2 и 3 — каждое с новой строки.",
-        "for (let i = 1; i <= 3; i++) {\n console.log(i);\n}",
-        "Начни с 1, продолжай пока i <= 3 и увеличивай i через i++.", "1\n2\n3"),
-    LearnLesson("functions", "Функции", "Функция объединяет действия. Параметры передают данные, return возвращает результат.",
-        "Создай double(number), которая возвращает число, умноженное на 2. Проверь на 4.",
-        "function double(number) {\n return number * 2;\n}\nconsole.log(double(4));",
-        "Внутри функции используй return.", "8")
+private val courseModules = listOf(
+    "01 · Основы JavaScript",
+    "02 · Логика и управление",
+    "03 · Функции и структуры данных",
+    "04 · Объекты и современный JS",
+    "05 · Работа с веб-страницами",
+    "06 · Асинхронный JavaScript",
+    "07 · Хранение данных и отладка",
+    "08 · Итоговый проект"
+)
+
+private val courseLessons = listOf(
+    CourseLesson("variables",0,"Переменные и значения","const объявляет значение, которое нельзя переназначить; let — переменную, которую можно менять. Строки пишутся в кавычках, числа — без них.",
+        "Создай переменную userName со значением «Алекс» и выведи приветствие «Привет, Алекс».",
+        "const userName = \"Алекс\";\nconsole.log(\"Привет, \" + userName);","Соедини строку и переменную оператором +.","Привет, Алекс","Мини-проект модуля: калькулятор двух чисел."),
+    CourseLesson("types",0,"Типы и операторы","JavaScript работает со строками, числами и boolean. Операторы +, -, *, / выполняют вычисления.",
+        "Вычисли сумму 12 и 8 и выведи число 20.",
+        "const a = 12;\nconst b = 8;\nconsole.log(a + b);","Сложи a и b через +.","20","Добавь в калькулятор вычитание, умножение и деление."),
+    CourseLesson("conditions",1,"Условия if / else","if выполняет блок, когда условие истинно; else — когда оно ложно. Для сравнения используй ===, >, < и >=.",
+        "Если score больше или равен 50, выведи «Сдано».",
+        "const score = 72;\nif (score >= 50) {\n console.log(\"Сдано\");\n} else {\n console.log(\"Повтори попытку\");\n}",
+        "Условие должно быть score >= 50.","Сдано","Мини-проект: текстовая игра с несколькими исходами."),
+    CourseLesson("loops",1,"Циклы for и while","Цикл повторяет инструкции. В for указываются старт, условие и шаг; while работает, пока условие истинно.",
+        "Выведи числа 1, 2 и 3 с новой строки.",
+        "for (let i = 1; i <= 3; i++) {\n console.log(i);\n}","Поставь i = 1, условие i <= 3 и шаг i++.","1\n2\n3","Добавь в игру несколько раундов и счётчик попыток."),
+    CourseLesson("functions",2,"Функции и return","Функция — повторно используемый блок кода. Параметры принимают данные, return возвращает результат.",
+        "Напиши функцию double(n), возвращающую n * 2. Проверь на числе 6.",
+        "function double(n) {\n return n * 2;\n}\nconsole.log(double(6));","Верни результат через return, затем вызови функцию.","12","Мини-проект: набор функций для менеджера задач."),
+    CourseLesson("arrays",2,"Массивы и методы","Массив хранит упорядоченный список. push добавляет элемент, length показывает количество, map создаёт новый массив.",
+        "Создай массив из трёх фруктов и выведи его длину.",
+        "const fruits = [\"яблоко\", \"груша\", \"слива\"];\nconsole.log(fruits.length);","У массива есть свойство length.","3","Сделай список задач: добавление, удаление и вывод."),
+    CourseLesson("objects",3,"Объекты и свойства","Объект хранит данные в парах ключ-значение. Свойства читаются через точку или квадратные скобки.",
+        "Создай объект user с name «Ира» и выведи имя.",
+        "const user = { name: \"Ира\", level: 1 };\nconsole.log(user.name);","Обратись к свойству через user.name.","Ира","Мини-проект: каталог объектов с названием и характеристиками."),
+    CourseLesson("modern",3,"Современный синтаксис","Стрелочные функции сокращают запись функций. Шаблонные строки используют обратные кавычки и вставки ${...}.",
+        "Создай стрелочную функцию greet(name), возвращающую «Привет, Ли».",
+        "const greet = (name) => `Привет, ${name}`;\nconsole.log(greet(\"Ли\"));","Верни шаблонную строку с ${name}.","Привет, Ли","Раздели каталог на функции и модули."),
+    CourseLesson("dom",4,"DOM и элементы страницы","DOM — объектное представление HTML. JavaScript может находить элементы и менять их текст и классы.",
+        "Выполни пример с объектом-данными: выведи текст кнопки, который будет использоваться в интерфейсе.",
+        "const button = { textContent: \"Нажми меня\" };\nconsole.log(button.textContent);","Прочитай свойство textContent.","Нажми меня","Проект: интерактивная страница с кнопками и формой. В текущем Android-раннере DOM недоступен; тему изучай на примерах модели DOM."),
+    CourseLesson("events",4,"События и формы","В браузере события сообщают о действиях пользователя. Обработчик события запускает функцию. Этот API относится к браузерной среде.",
+        "Смоделируй обработчик: вызови функцию handleClick и выведи сообщение.",
+        "function handleClick() {\n console.log(\"Кнопка нажата\");\n}\nhandleClick();","Вызови функцию после её объявления.","Кнопка нажата","Добавь обработчики кнопок и проверку формы на веб-странице."),
+    CourseLesson("json",5,"JSON и обмен данными","JSON — текстовый формат обмена данными. JSON.stringify превращает объект в строку, JSON.parse — строку в объект.",
+        "Преобразуй объект {level: 2} в JSON и выведи строку.",
+        "const data = { level: 2 };\nconsole.log(JSON.stringify(data));","Используй JSON.stringify(data).","{\"level\":2}","Проект: приложение, которое читает и отображает данные."),
+    CourseLesson("async",5,"Асинхронность и Promise","Promise представляет результат операции, который может появиться позже. async/await помогает писать асинхронный код. Сетевой fetch доступен не во всех средах.",
+        "Создай Promise, который успешно возвращает слово «Готово», и обработай его через then.",
+        "Promise.resolve(\"Готово\").then(value => console.log(value));","Начни с Promise.resolve(...).","Готово","Собери приложение с запросом к API в браузере. Встроенный раннер может иметь ограничения сети."),
+    CourseLesson("storage",6,"Сохранение данных","В браузере localStorage хранит строки между запусками. В Android-раннере вместо него используй доступные файловые API приложения.",
+        "Смоделируй сериализацию настроек в JSON и выведи результат.",
+        "const settings = { theme: \"dark\" };\nconst saved = JSON.stringify(settings);\nconsole.log(saved);","Преобразуй объект через JSON.stringify.","{\"theme\":\"dark\"}","Проект: приложение заметок с сохранением и загрузкой данных."),
+    CourseLesson("debug",6,"Отладка и обработка ошибок","Отладка — поиск причины неправильного поведения. try/catch позволяет обработать исключение и показать понятное сообщение.",
+        "Обработай ошибку JSON.parse для некорректной строки и выведи «Ошибка данных».",
+        "try {\n JSON.parse(\"не JSON\");\n} catch (error) {\n console.log(\"Ошибка данных\");\n}","Помести JSON.parse внутрь try, а вывод — в catch.","Ошибка данных","Проверь приложение заметок на пустые и некорректные данные."),
+    CourseLesson("final",7,"Финальный проект: менеджер задач","Собери программу из функций и массива объектов. Она должна добавлять задачи, показывать список и считать их количество.",
+        "Напиши работающий мини-менеджер: создай массив задач, добавь задачу и выведи название и количество.",
+        "const tasks = [{ title: \"Изучить JS\" }];\ntasks.push({ title: \"Сделать проект\" });\nconsole.log(tasks[0].title);\nconsole.log(tasks.length);",
+        "Используй массив объектов, push, обращение к полю title и length.","Изучить JS\n2","Финальная работа: менеджер задач с добавлением, завершением, фильтрацией и сохранением.")
 )
 
 @Composable
 fun LearningHubScreen(onOpenEditor: (File) -> Unit, onOpenMentor: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val prefs = remember { context.getSharedPreferences("learning_progress", Context.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences("learning_progress_v2", Context.MODE_PRIVATE) }
     var done by remember { mutableStateOf(prefs.getStringSet("done", emptySet())?.toSet() ?: emptySet()) }
-    var selected by remember { mutableStateOf(learnLessons.first().id) }
-    val lesson = learnLessons.first { it.id == selected }
+    var module by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableStateOf(courseLessons.first().id) }
+    val lesson = courseLessons.first { it.id == selected }
     var code by remember(selected) { mutableStateOf(lesson.starter) }
     var hint by remember(selected) { mutableStateOf(false) }
     var output by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
     var passed by remember { mutableStateOf(false) }
+    val moduleLessons = courseLessons.filter { it.module == module }
+    val completedModules = courseModules.indices.count { m -> courseLessons.filter { it.module == m }.all { done.contains(it.id) } }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("ТРАЕКТОРИЯ ОБУЧЕНИЯ", color = MaterialTheme.colorScheme.primary,
+        Text("КУРС · JAVASCRIPT", color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("JavaScript с нуля", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            Text(done.size.toString() + "/" + learnLessons.size, fontFamily = FontFamily.Monospace)
+            Text("От новичка к проектам", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text("${done.size}/${courseLessons.size}", fontFamily = FontFamily.Monospace)
         }
-        LinearProgressIndicator(progress = { done.size.toFloat() / learnLessons.size }, modifier = Modifier.fillMaxWidth())
-        Text("Пройдено уроков", style = MaterialTheme.typography.labelSmall,
+        LinearProgressIndicator(progress = { done.size.toFloat() / courseLessons.size }, modifier = Modifier.fillMaxWidth())
+        Text("Модулей завершено: $completedModules из ${courseModules.size}", style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text("План курса", style = MaterialTheme.typography.titleMedium) }
-            items(learnLessons) { item ->
-                Card(Modifier.fillMaxWidth().clickable { selected = item.id; output = ""; passed = false },
-                    colors = CardDefaults.cardColors(containerColor =
-                        if (selected == item.id) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
+            item { Text("ПРОГРАММА", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+            items(courseModules.size) { index ->
+                val count = courseLessons.count { it.module == index && done.contains(it.id) }
+                val total = courseLessons.count { it.module == index }
+                Card(Modifier.fillMaxWidth().clickable { module = index; selected = courseLessons.first { it.module == index }.id; output = ""; passed = false },
+                    colors = CardDefaults.cardColors(containerColor = if (module == index) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(item.title, fontWeight = FontWeight.SemiBold)
-                        Text(if (done.contains(item.id)) "ГОТОВО" else "→", color = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f)) {
+                            Text(courseModules[index], fontWeight = FontWeight.SemiBold)
+                            Text("$count / $total уроков", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(if (count == total) "ГОТОВО" else "→", color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
             item {
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                Text("УРОКИ МОДУЛЯ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            items(moduleLessons) { item ->
+                Row(Modifier.fillMaxWidth().clickable { selected = item.id; output = ""; passed = false }.padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(item.title, modifier = Modifier.weight(1f), fontWeight = if (item.id == selected) FontWeight.Bold else FontWeight.Normal)
+                    Text(if (done.contains(item.id)) "✓" else "Открыть", color = MaterialTheme.colorScheme.primary)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            item {
+                Spacer(Modifier.height(8.dp))
                 Text(lesson.title, style = MaterialTheme.typography.titleLarge)
                 Text(lesson.concept, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
-                Text("ЗАДАНИЕ", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                Text("ПРАКТИКА", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                 Text(lesson.task)
-                OutlinedTextField(code, { code = it; passed = false }, Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                OutlinedTextField(code, { code = it; passed = false }, Modifier.fillMaxWidth().heightIn(min = 130.dp),
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    label = { Text("Твой JavaScript") }, enabled = !running)
-                TextButton(onClick = { hint = !hint }) { Text(if (hint) "Скрыть подсказку" else "Подсказка") }
+                    label = { Text("Редактор JavaScript") }, enabled = !running)
+                TextButton(onClick = { hint = !hint }) { Text(if (hint) "Скрыть подсказку" else "Показать подсказку") }
                 if (hint) Text(lesson.hint, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = {
                     running = true
                     scope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            val lines = mutableListOf<String>()
-                            Runner.run(context, code) { line -> synchronized(lines) { lines.add(line) } }
-                            synchronized(lines) { lines.joinToString("\n") }
+                        val lines = mutableListOf<String>()
+                        withContext(Dispatchers.IO) {
+                            Runner.run(context, code, out = { line -> synchronized(lines) { lines.add(line) } })
                         }
-                        output = result
-                        passed = result.contains(lesson.expected)
+                        output = synchronized(lines) { lines.joinToString("\n") }
+                        passed = output.contains(lesson.expected)
                         if (passed) {
                             done = done + lesson.id
                             prefs.edit().putStringSet("done", done).apply()
@@ -131,31 +193,34 @@ fun LearningHubScreen(onOpenEditor: (File) -> Unit, onOpenMentor: () -> Unit) {
                         running = false
                     }
                 }, enabled = !running && code.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                    Text(if (running) "Проверка…" else "Запустить и проверить")
+                    Text(if (running) "Выполняется…" else "Запустить и проверить")
                 }
                 if (output.isNotBlank()) {
-                    Text(if (passed) "Задание выполнено" else "Вывод консоли",
-                        color = if (passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (passed) "Задание принято" else "Вывод консоли", color = if (passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(output, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                 }
-                if (passed) Text("Урок отмечен как пройденный.", color = MaterialTheme.colorScheme.primary)
+                if (passed) Text("Прогресс сохранён.", color = MaterialTheme.colorScheme.primary)
+                if (lesson.project.isNotBlank()) {
+                    Text("ПРОЕКТ МОДУЛЯ", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                    Text(lesson.project, style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedButton(onClick = {
-                    val file = ScriptFs.unique(ScriptFs.root(context), "lesson_" + lesson.id + ".js")
+                    val file = ScriptFs.unique(ScriptFs.root(context), "course_" + lesson.id + ".js")
                     file.writeText(code + "\n")
                     onOpenEditor(file)
-                }, modifier = Modifier.fillMaxWidth()) { Text("Продолжить в редакторе") }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Открыть в основном редакторе") }
                 OutlinedButton(onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    val prompt = "Объясни тему " + lesson.title + " пошагово. Сначала дай подсказку, не показывай решение сразу. Мой код:\n\n" + code
+                    val prompt = "Ты наставник по JavaScript. Объясни тему: " + lesson.title + ". Дай сначала наводящую подсказку, не раскрывай решение сразу. Задание: " + lesson.task + "\nМой код:\n" + code
                     clipboard.setPrimaryClip(ClipData.newPlainText("Scripty", prompt))
-                    Toast.makeText(context, "Вопрос скопирован. Вставь его в Scripty.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Задание скопировано. Вставь его в Scripty.", Toast.LENGTH_SHORT).show()
                     onOpenMentor()
-                }, modifier = Modifier.fillMaxWidth()) { Text("Разобрать тему с Scripty") }
-                Spacer(Modifier.height(16.dp))
+                }, modifier = Modifier.fillMaxWidth()) { Text("Обсудить с Scripty") }
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
 }
 '''
 (base / "LearningHub.kt").write_text(learning, encoding="utf-8")
-print("Added four beginner JavaScript lessons, runnable practice, saved progress, editor and Scripty handoff.")
+print("Installed the 8-module JavaScript course with 16 practical lessons.")
